@@ -13,9 +13,21 @@ export function parseColor(text: string): Color | null {
     if (h.length !== 6 && h.length !== 8) return null;
     return { rgb: parseInt(h.slice(0, 6), 16), a: h.length === 8 ? parseInt(h.slice(6), 16) / 255 : 1 };
   }
-  const m = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+|none)\s*\)$/.exec(text);
-  if (!m) return null;
-  return { rgb: oklch(+m[1]! / (m[2] ? 100 : 1), +m[3]!, m[4] === "none" ? 0 : +m[4]!), a: 1 };
+  const m = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+|none)(?:deg)?\s*(?:\/\s*([\d.]+)(%?)\s*)?\)$/.exec(text);
+  if (m) return { rgb: oklch(+m[1]! / (m[2] ? 100 : 1), +m[3]!, m[4] === "none" ? 0 : +m[4]!), a: m[5] === undefined ? 1 : Math.min(1, +m[5] / (m[6] ? 100 : 1)) };
+  const f = /^(rgb|hsl)a?\(\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%?[\s,]+([\d.]+)%?\s*(?:[,/]\s*([\d.]+)(%?)\s*)?\)$/.exec(text);
+  if (!f) return NAMES[text] === undefined ? null : { rgb: NAMES[text]!, a: 1 };
+  const [x, y, z] = [+f[2]!, +f[3]!, +f[4]!], a = f[5] === undefined ? 1 : Math.min(1, +f[5] / (f[6] ? 100 : 1));
+  const [r, g, b] = f[1] === "rgb" ? [x, y, z] : hsl(x, y / 100, z / 100);
+  const byte = (v: number) => Math.min(255, Math.round(v));
+  return { rgb: byte(r) * 65536 + byte(g) * 256 + byte(b), a };
+}
+
+const NAMES: Record<string, number> = { black: 0, white: 0xffffff, red: 0xff0000, green: 0x008000, blue: 0x0000ff, yellow: 0xffff00, orange: 0xffa500, purple: 0x800080, pink: 0xffc0cb, gray: 0x808080, grey: 0x808080 };
+
+function hsl(h: number, s: number, l: number): [number, number, number] {
+  const f = (n: number) => { const k = (n + h / 30) % 12; return 255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+  return [f(0), f(8), f(4)];
 }
 
 /** OKLCH to sRGB (CSS Color 4 matrices). Channels outside sRGB are clipped, as browsers do. */

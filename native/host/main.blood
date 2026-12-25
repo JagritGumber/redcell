@@ -42,11 +42,15 @@ struct State {
     w: f32 = 0.0
     h: f32 = 0.0
     ready: bool = false
+    /// The window's handle once it is open.
+    host: u64 = 0
     /// Inside a line over `MAX_LINE`: drop everything up to the next newline.
     skipping: bool = false
     focus_at: u64 = 0
     shot: Option<str> = .None
     shot_at: u64 = 0
+    /// `REDCELL_SHOT_MS`: the pause before the picture, when 400 ms is too short for the motion.
+    shot_quiet_ns: u64 = SHOT_QUIET_NS
     /// Input was reported this turn; see `answered`.
     asked: i32 = 0
     /// The last wait was in vain: no more waiting until Bun is heard again.
@@ -109,19 +113,29 @@ priv fn wait_hello(mut s: State) -> Hello needs { std.sys.Stdio } {
     Hello {}
 }
 
-/// Face slot for a family and weight, in the order `docs/CONTRACT.md` fixes.
-priv fn face_of(f: FontReg) -> Option<u8> {
-    let at: u8 = match (f.display, f.weight) {
-        (false, 400) => 0
-        (false, 500) => 1
-        (false, 600) => 2
-        (false, 700) => 3
-        (true, 500) => 4
-        (true, 700) => 5
-        (true, 800) => 6
-        _ => return .None
+/// Finds slots for the text of a new commit, and tells the window at once when it can.
+priv fn set_faces(mut s: State) needs { ui.WindowHost } {
+    if s.asks.seq is .None { return }
+    if std.mem.take(mut s.asks.fonts) is .Some(files) { s.m.faces.replace(move files) }
+    if !s.m.faces.collect(s.t) { put_err(mut s.out, "more than 240 kinds of text on one page; some are drawn in the system font") }
+    if s.host == 0 || s.m.faces.rebound { return }
+    for f in s.m.faces.fresh {
+        if ui.WindowHost.font(s.host, f.slot.to_u64(), ui.engine.shell_bytes(f.spec).view_of(), 0) != 1 { put_err(mut s.out, no_font(f.spec)) }
     }
-    .Some(ui.FACE_USER + at)
+    s.m.faces.fresh.clear()
+}
+
+priv fn no_font(spec: str) -> str {
+    let end: u64 = 0
+    while end < spec.len() && spec.byte(end) != 0x1Fu8 { end += 1 }
+    "cannot open the font ${spec[0..end]}"
+}
+
+/// Registers what `set_faces` could not: before the window opened, and slots that changed hands.
+priv fn late_faces(mut s: State, mut r: ui.app.Runner<ui.app.Main, Msg>) needs { ui.WindowHost } {
+    for f in s.m.faces.fresh { r.font(f.slot, f.spec) }
+    s.m.faces.fresh.clear()
+    s.m.faces.rebound = false
 }
 
 priv fn update(mut s: State, move m: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Stdio, ui.WindowHost } {
@@ -133,6 +147,7 @@ priv fn update(mut s: State, move m: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sy
             if s.drawn is .Some(_) && s.drawn_ns == 0 { s.drawn_ns = ui.WindowHost.now_ns() }
             if s.timing { std.sys.Stdio.eprintln("timing in ${ui.WindowHost.now_ns()}") }
             if fill(mut s) { apply_lines(mut s) } else { s.eof = true }
+            set_faces(mut s)
             // Part of a line changes nothing, and drawing between reads would slow a large commit.
             cmds.quiet = s.asks.seq is .None
             if s.asks.quit || s.eof { cmds.quit() }
@@ -176,6 +191,7 @@ priv fn answered(mut s: State) -> bool needs { std.sys.Stdio, std.os.Libc, ui.Wi
         if s.timing { std.sys.Stdio.eprintln("timing in ${ui.WindowHost.now_ns()}") }
         if !fill(mut s) { s.eof = true; return false }
         apply_lines(mut s)
+        set_faces(mut s)
         left -= 1
     }
     s.asks.seq is .Some(_)
@@ -186,6 +202,7 @@ priv fn settle(mut s: State, mut r: ui.app.Runner<ui.app.Main, Msg>) needs { ui.
     let info = r.window(ui.app.MAIN) ?? ui.WindowInfo {}
     if !s.ready {
         s.ready = true
+        let _ = r.with_window(ui.app.MAIN) { mut sh => s.host = sh.core.host_handle() }
         s.w = info.w
         s.h = info.h
         put_ready(mut s.out, info.w, info.h, info.scale)
@@ -198,9 +215,11 @@ priv fn settle(mut s: State, mut r: ui.app.Runner<ui.app.Main, Msg>) needs { ui.
             put_shown(mut s.out, seq, if s.drawn_ns != 0 { s.drawn_ns } else { now })
             s.drawn = .None
             s.drawn_ns = 0
-            if s.shot is .Some(_) { s.shot_at = now + SHOT_QUIET_NS }
+            if s.asks.boxes && s.asks.seq is .None { report_boxes(mut s, mut r) }
+            if s.shot is .Some(_) { s.shot_at = now + s.shot_quiet_ns }
         }
     }
+    if s.m.faces.fresh.len() > 0 { late_faces(mut s, mut r) }
     let rescaled = info.scale != s.m.scale
     if s.asks.seq is .Some(_) || rescaled {
         s.m.scale = info.scale
@@ -229,6 +248,25 @@ priv fn settle(mut s: State, mut r: ui.app.Runner<ui.app.Main, Msg>) needs { ui.
     }
 }
 
+/// Where every node was drawn, for the comparison with a browser.
+priv fn report_boxes(mut s: State, mut r: ui.app.Runner<ui.app.Main, Msg>) {
+    s.asks.boxes = false
+    let .Some(at) = r.find_slot(ui.app.MAIN) else { return }
+    let taken = r.take_slot(at)
+    if move taken is .Some(slot) {
+        let boxes: Vec<(u32, ui.Rect)> = []
+        let left: Vec<u32> = [0]
+        while left.len() > 0 {
+            let id = left.pop() ?? 0
+            let .Some(n) = s.t.nodes.get_view(id) else { continue }
+            for k in n.kids { left.push(k) }
+            if slot.session.scene.rect_of(node_key(id)) is .Some(b) { boxes.push((id, b)) }
+        }
+        put_boxes(mut s.out, boxes)
+        r.restore_slot(at, move slot)
+    }
+}
+
 /// Writes this turn's events in one call. Returns false when nobody reads them any more.
 priv fn send(mut s: State) -> bool needs { std.sys.Stdio, ui.WindowHost } {
     if s.out.is_empty() { return true }
@@ -248,6 +286,7 @@ pub fn main() -> u8 {
             spec: ui.app.WindowSpec.standard(1.0, 1.0)
             pending: std.bytes.Bytes.with_capacity(READ_ROOM), out: std.bytes.Bytes.with_capacity(4096)
             shot: std.sys.Env.var("REDCELL_SHOT")
+            shot_quiet_ns: (std.num.parse_u64(std.sys.Env.var("REDCELL_SHOT_MS") ?? "") ?? 400) * 1_000_000
             timing: std.sys.Env.var("REDCELL_TIMING") is .Some(_)
         }
         let h = wait_hello(mut s)
@@ -258,17 +297,14 @@ pub fn main() -> u8 {
             initial_size: ui.app.Size.new(h.w, h.h)
             min: if h.min_w > 0.0 || h.min_h > 0.0 { .Some(ui.app.Size.new(h.min_w, h.min_h)) } else { .None }
         } }
+        s.m.faces.files = h.fonts
         apply_lines(mut s)
+        set_faces(mut s)
 
         let headless = (std.sys.Env.var("REDCELL_HEADLESS") ?? "") == "1"
         let r = if headless { ui.app.Runner.open_headless<ui.app.Main, Msg>(.Scale1x) } else { ui.app.Runner.open<ui.app.Main, Msg>() }
         defer r.close()
-        for f in h.fonts {
-            match face_of(f) {
-                .Some(face) => r.font(face, f.path)
-                .None => put_err(mut s.out, "no face slot for weight ${f.weight} of ${f.path}")
-            }
-        }
+        late_faces(mut s, mut r)
         // The first turn must not wait: `ready` and any commit sent with `hello` are due.
         r.wake_now()
         while r.next(

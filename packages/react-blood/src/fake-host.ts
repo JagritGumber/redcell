@@ -3,7 +3,7 @@
 //   In process:  createRoot({ transport: new FakeHost() })
 //   As a binary: REDCELL_HOST=packages/react-blood/src/fake-host.ts (speaks JSON lines on stdio)
 import { isAbsolute } from "node:path";
-import { encode, type FromHost, type Hello, type Mods, type NodeTag, On, type Op, type Props, type Style } from "../../protocol/src/index.ts";
+import { encode, type Font, type FromHost, type Hello, type Mods, type NodeTag, On, type Op, type Props, type Style } from "../../protocol/src/index.ts";
 import { LineReader } from "./lines.ts";
 import type { Transport, TransportHandlers } from "./transport.ts";
 
@@ -27,7 +27,7 @@ const TAGS = new Set<string>(["box", "text", "button", "input", "img", "svg"]);
 const LEAF = new Set<string>(["#text", "input", "img", "svg"]);
 const PROP_TYPES: Record<keyof Props, "number" | "string"> = {
   s: "number", on: "number", src: "string", svg: "string", val: "string", ve: "number", ph: "string", label: "string",
-  dis: "number", k: "string", wp: "number", hp: "number",
+  dis: "number", il: "number", k: "string", wp: "number", hp: "number",
 };
 const ALL_ON = Object.values(On).reduce((a, b) => a | b, 0);
 
@@ -45,6 +45,7 @@ export class FakeHost implements Transport {
   /** Every broken rule. check() throws if there are any, and so do all helpers. */
   readonly violations: string[] = [];
   title = "";
+  fonts: Font[] = [];
   focused: FakeNode | null = null;
   quit = false;
   /** Send `shown` for each commit right away. Turn off to test a slow host; then call ack(). */
@@ -76,6 +77,7 @@ export class FakeHost implements Transport {
       if (this.hello) this.#bad("hello sent twice");
       this.hello = m.hello;
       this.title = m.hello.title;
+      this.fonts = m.hello.fonts ?? [];
       this.emit({ e: "ready", w: m.hello.w, h: m.hello.h, scale: 1 });
       return;
     }
@@ -171,6 +173,8 @@ export class FakeHost implements Transport {
         this.styles.set(op[1], op[2]);
         return;
       case "title": this.title = op[1]; return;
+      case "boxes": this.emit({ e: "boxes", b: [] }); return;
+      case "fonts": this.fonts = op[1]; return;
       case "focus": {
         const n = this.#get(op[1], op);
         if (n) this.focus(n);

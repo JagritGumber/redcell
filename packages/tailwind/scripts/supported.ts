@@ -1,7 +1,4 @@
 import { TABLE } from "../src/utilities.ts";
-import { tokens } from "../src/theme.ts";
-
-const named = (prefix: string) => [...tokens.keys()].filter((k) => k.startsWith(prefix)).map((k) => `\`${k.slice(prefix.length)}\``).join(", ");
 
 export function supportedMarkdown(): string {
   const count = TABLE.reduce((n, t) => n + t.rows.length, 0);
@@ -15,8 +12,8 @@ ${TABLE.map((t) => `## ${t.title}\n\n| Classes | Notes |\n|---|---|\n${t.rows.ma
 
 - Spacing and sizes: steps of 0.25 (1 = 4px), \`px\`, \`[Npx]\`, \`[Nrem]\`. \`w\`, \`h\` and \`size\` also take
   \`full\`, fractions and \`[N%]\`. \`w\`, \`min-w\` and \`max-w\` take \`3xs\` to \`7xl\`.
-- Design tokens (\`theme.css\`): ${named("--color-")}.
-- Tailwind colors: \`neutral\`, \`stone\`, \`amber\`, \`orange\`, \`red\` (50 to 950), \`black\`, \`white\`, \`transparent\`.
+- All default Tailwind colors, and what \`@theme\` in the app's CSS adds: colors, spacing, radii, text sizes,
+  line heights, letter spacing, font weights, containers, shadows and font families.
 - Arbitrary colors: \`[#rgb]\`, \`[#rrggbb]\`, \`[#rrggbbaa]\`, \`[oklch(L_C_H)]\`. Any color takes \`/N\` or \`/[0.35]\`.
 
 ## Conflicts

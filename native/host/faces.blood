@@ -1,0 +1,151 @@
+/// Which font file, and with what spacing, digits and line height, a run of text is set in.
+///
+/// `pkg/ui` measures, shapes and spaces lines by one number, the face slot. So every combination in use
+/// gets a slot of its own (`native/patches/40-text.patch` reads them from the spec), and the engine's own
+/// line height is the CSS one. Glyph pictures are shared between the slots of one file.
+namespace host
+
+/// `ui.FACE_USER` up to here for ordinary line heights, from here for those under 1.1 times the size.
+priv const TIGHT: u32 = 128
+priv const SLOTS: u32 = 256
+
+pub struct Fresh { pub slot: u8, pub spec: str }
+
+pub struct Faces {
+    /// Families and weights from `hello`.
+    pub files: Vec<FontReg>
+    slots: Map<u64, u8>
+    /// Slots the window has not heard of yet.
+    pub fresh: Vec<Fresh>
+    /// Slots were given to other faces, so measurements made with them are wrong now.
+    pub rebound: bool = false
+    normal: u32 = 16
+    tight: u32 = 128
+}
+
+pub fn Faces.new() -> Faces { Faces { files: [], slots: Map.new(), fresh: [] } }
+
+/// The number a family name goes by, never 0.
+@overflow(wrap)
+@budget(max_heap_allocs: 0)
+pub fn family_id(name: [u8]) -> u32 {
+    let h: u32 = 0x811C_9DC5
+    for i in 0..name.len() { h = (h ^ name[i].to_u32()) * 0x0100_0193 }
+    h | 1
+}
+
+/// How far a file is from the weight asked for, in the order CSS looks for one. 0 fits.
+@budget(max_heap_allocs: 0)
+pub fn weight_gap(want: u32, lo: u32, hi: u32) -> u32 {
+    if want >= lo && want <= hi { return 0 }
+    if want < lo {
+        let up = lo - want
+        if want > 500 || (want >= 400 && lo <= 500) { up } else { 10_000 + up }
+    } else {
+        let down = want - hi
+        if want < 400 { down } else if want <= 500 { 5_000 + down } else { 10_000 + down }
+    }
+}
+
+/// The file for `k`, counted from 1, and the weight to set it at; 0 when the family has none.
+@budget(max_heap_allocs: 0)
+priv fn Faces.pick(f: Faces, k: Ink) -> (u32, u32) {
+    let best: u32 = 0
+    let gap: u32 = 0xFFFF_FFFF
+    let family = if k.family == 0 { family_id(b"sans") } else { k.family }
+    for i in 0..f.files.len() {
+        if f.files[i].family != family { continue }
+        let d = weight_gap(k.fw, f.files[i].weight, f.files[i].to)
+        if d < gap { gap = d; best = i.to_u32() + 1 }
+    }
+    if best == 0 { return (0, std.num.min<u32>(k.fw, 1000)) }
+    let at = best.to_u64() - 1
+    let lo = f.files[at].weight
+    let hi = f.files[at].to
+    (best, if lo == hi { 0 } else { std.num.clamp<u32>(k.fw, lo, hi) })
+}
+
+/// Line height in 1/100000 of the size.
+@budget(max_heap_allocs: 0)
+priv fn ratio(k: Ink) -> u32 {
+    if !(k.fs > 0.0) { return 150_000 }
+    std.num.clamp<f32>(k.line() / k.fs * 100_000.0 + 0.5, 1_000.0, 16_000_000.0).to_u32()
+}
+
+/// Letter spacing in 1/10000 em, moved up by 32768.
+@budget(max_heap_allocs: 0)
+priv fn spacing(k: Ink) -> u32 {
+    if k.ls == 0.0 || !(k.fs > 0.0) { return 32_768 }
+    std.num.clamp<f32>(k.ls / k.fs * 10_000.0 + 32_768.5, 0.0, 65_535.0).to_u32()
+}
+
+@budget(max_heap_allocs: 0)
+priv fn Faces.key(f: Faces, k: Ink) -> u64 {
+    let (file, weight) = f.pick(k)
+    let tab: u64 = if k.tab { 1 } else { 0 }
+    file.to_u64() << 52 | weight.to_u64() << 41 | tab << 40 | spacing(k).to_u64() << 24 | ratio(k).to_u64()
+}
+
+/// The slot of `k`, or the system's sans when `collect` has not seen it.
+@budget(max_heap_allocs: 0)
+pub fn Faces.slot(f: Faces, k: Ink) -> u8 {
+    f.slots.get(f.key(k)) ?? 0
+}
+
+/// Gives `k` a slot. False when there is none left.
+priv fn Faces.want(mut f: Faces, k: Ink) -> bool {
+    let key = f.key(k)
+    if f.slots.contains(key) { return true }
+    let low = ratio(k) < 110_000
+    let at = if low { f.tight } else { f.normal }
+    if at >= (if low { SLOTS } else { TIGHT }) { return false }
+    if low { f.tight += 1 } else { f.normal += 1 }
+    let (file, weight) = f.pick(k)
+    let spec = if file == 0 { "sans-serif" } else { f.files[file.to_u64() - 1].path.clone() }
+    let ls = (spacing(k).to_f32() - 32_768.0) / 10_000.0
+    let lh = ratio(k).to_f32() / 100_000.0
+    let sep = "\u{1f}"
+    spec.push("${sep}ls=$ls${sep}lh=$lh")
+    if weight > 0 { spec.push("${sep}wg=$weight") }
+    if k.tab { spec.push("${sep}tn=1") }
+    f.slots.insert(key, at.to_u8())
+    f.fresh.push(Fresh { slot: at.to_u8(), spec })
+    true
+}
+
+/// Slots for all text of the page as it is now. False when the page uses more kinds of text than fit.
+pub fn Faces.collect(mut f: Faces, t: Tree) -> bool {
+    if f.walk(t, 0, Ink {}) { return true }
+    // Out of slots: forget those of earlier pages and start over.
+    f.restart()
+    f.walk(t, 0, Ink {})
+}
+
+/// Other files from now on.
+pub fn Faces.replace(mut f: Faces, move files: Vec<FontReg>) {
+    f.files = move files
+    f.restart()
+}
+
+priv fn Faces.restart(mut f: Faces) {
+    f.slots = Map.new()
+    f.fresh = []
+    f.normal = 16
+    f.tight = 128
+    f.rebound = true
+}
+
+priv fn Faces.walk(mut f: Faces, t: Tree, id: u32, above: Ink) -> bool {
+    let .Some(n) = t.nodes.get_view(id) else { return true }
+    if n.tag is .Text { return f.want(above) }
+    if above.depth >= MAX_DEPTH || n.tag is .Img | .Svg { return true }
+    let s = t.styles.get_view(n.style) ?? Spec {}
+    if s.hide { return true }
+    let ink = Ink { depth: above.depth + 1, ..above.inherit(s) }
+    if n.tag is .Input { return f.want(ink) }
+    let fits = true
+    for i in 0..n.kids.len() {
+        if !f.walk(t, n.kids[i], ink) { fits = false }
+    }
+    fits
+}

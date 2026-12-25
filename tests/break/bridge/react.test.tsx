@@ -61,7 +61,7 @@ test("text survives the wire: emoji, accents, joiners, controls, half a surrogat
 
 test("unmounting the root, or the pressed node, from inside its own event", async () => {
   const gone: string[] = [];
-  function Row() { useEffect(() => () => { gone.push("row"); }, []); return <i>r</i>; }
+  function Row() { useEffect(() => () => { gone.push("row"); }, []); return <span>r</span>; }
   let root: ReturnType<typeof createRoot>;
   const a = mount(<div onClick={() => { gone.push("outer"); }}><button id="b" onClick={() => root.unmount()}><Row /></button></div>);
   root = a.root; a.fake.click("b"); await Bun.sleep(5);

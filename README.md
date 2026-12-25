@@ -71,19 +71,20 @@ The mpv that plays the sound is left out for all three. The method and every sin
 - F11, Ctrl+Q, media keys, right click and middle click do not reach the app.
 
 **Text**
-- No letter spacing and no equal-width digits. Wrapped text has a fixed line height of 1.2.
+- Lines break at spaces only, not after a hyphen. Text beside a `<b>` or `<a>` is one line and does not wrap.
 - `line-clamp` cuts long text without an ellipsis from two lines on.
 - Chinese, Japanese and Korean come from an installed font. Emoji in color are blank, Arabic letters are not joined.
 
 **Layout and style**
 - `absolute` is placed against the direct parent, whatever its position.
-- A fixed-width item in a row never shrinks. Images stretch to their box, `object-cover` does not crop.
+- Common layouts match Chromium closely, unusual nestings do not: a fixed-width item in a row never shrinks, margins never collapse into
+  each other, and a percent size counts its own margin. An image needs both sizes.
 - Text color and percent sizes change at once, they do not animate.
 - A cover that shrinks back into the bar is blurred on its way.
 - `placeholder:` classes are ignored.
 
 **React**
-- No portals. `<div>`, `<button>`, `<input type="text">`, `<img>` and `<svg>` exist, a `<select>`, a checkbox or a `<video>` does not. `<textarea>` is a single line.
+- No portals. A prop or an element without a meaning here is named in a warning. `<div>`, `<button>`, `<input type="text">`, `<img>` and `<svg>` exist, a `<select>`, a checkbox or a `<video>` does not. `<textarea>` is a single line.
 - Refs give a small stand-in, not a DOM element, so libraries that touch the DOM will not run.
 - An element more than 512 levels deep is not drawn, without a message. Other [limits](native/host/README.md#limits) do report themselves.
 
@@ -92,7 +93,7 @@ The mpv that plays the sound is left out for all three. The method and every sin
 - While a folder is scanned the first time the window is empty. A file that will not play stops the album.
 - The volume has no keyboard control.
 
-**Blood** is weeks old. The host needs six patches to its UI package, in `native/patches`.
+**Blood** is weeks old. The host needs eight patches to its UI package, in `native/patches`.
 
 ## How it works
 

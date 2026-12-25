@@ -3,7 +3,8 @@
 /// Decoding walks `std.json.Cursor` in place: only strings the tree keeps are copied out.
 namespace host
 
-pub struct FontReg { pub display: bool, pub path: str, pub weight: u32 }
+/// One font file, or a list of installed families, for the weights `weight` to `to`.
+pub struct FontReg { pub family: u32, pub path: str, pub weight: u32, pub to: u32 }
 
 pub struct Hello {
     pub title: str = "", pub w: f32 = 1200.0, pub h: f32 = 760.0
@@ -153,16 +154,22 @@ priv fn spec_paint(f: std.json.Field, mut s: Spec) fails { std.json.Bad, Fault }
     }
     else if f.key_eq("fs") { s.fs = .Some(size(c)?) }
     else if f.key_eq("lh") { s.lh = .Some(size(c)?) }
+    else if f.key_eq("lr") { s.lr = .Some(size(c)?) }
     else if f.key_eq("fw") { s.fw = .Some(read_u32(c)?) }
-    else if f.key_eq("ff") { s.display = .Some(std.json.key_eq(c.as_str_raw()?, "display")) }
+    else if f.key_eq("ff") { s.ff = .Some(family_id(c.as_str_raw()?)) }
     else if f.key_eq("ta") {
         let v = c.as_str_raw()?
         s.ta = .Some(if std.json.key_eq(v, "center") { .Center } else if std.json.key_eq(v, "right") { .Right } else { .Left })
+    }
+    else if f.key_eq("fit") {
+        let v = c.as_str_raw()?
+        s.fit = if std.json.key_eq(v, "cover") { .Cover } else if std.json.key_eq(v, "contain") { .Contain } else { .Fill }
     }
     else if f.key_eq("trunc") { s.trunc = flag(c)? }
     else if f.key_eq("clamp") { s.clamp = read_u32(c)? }
     else if f.key_eq("tab") { s.tab = .Some(flag(c)?) }
     else if f.key_eq("ls") { s.ls = .Some(num(c)?) }
+    else if f.key_eq("lsp") { s.lsp = .Some(num(c)?) }
     else if f.key_eq("up") { s.up = .Some(flag(c)?) }
     else if f.key_eq("hover") { s.hover = .Some(state_paint(c)?) }
     else if f.key_eq("active") { s.active = .Some(state_paint(c)?) }
@@ -224,8 +231,19 @@ pub fn read_props(c: std.json.Cursor, mut n: Node) fails { std.json.Bad, Fault }
         else if f.key_eq("label") { n.label = v.as_str()? }
         else if f.key_eq("k") { n.k = v.as_str()? }
         else if f.key_eq("dis") { n.dis = flag(v)? }
+        else if f.key_eq("il") { n.inline = flag(v)? }
         else if f.key_eq("wp") { n.wp = .Some(size(v)?) }
         else if f.key_eq("hp") { n.hp = .Some(size(v)?) }
+    }
+}
+
+pub fn read_font(e: std.json.Cursor) -> FontReg fails { std.json.Bad, Fault } {
+    let weight = read_u32(e.field("weight")?)?
+    FontReg {
+        family: family_id(e.field("face")?.as_str_raw()?)
+        path: e.field("path")?.as_str()?
+        weight
+        to: if e.opt_field("to")? is .Some(to) { read_u32(to)? } else { weight }
     }
 }
 
@@ -244,11 +262,7 @@ pub fn read_hello(c: std.json.Cursor) -> Hello fails { std.json.Bad, Fault } {
         else if f.key_eq("bg") { h.bg = .Some(read_u32(v)?) }
         else if f.key_eq("fonts") {
             while v.next_elem()? is .Some(e) {
-                h.fonts.push(FontReg {
-                    display: std.json.key_eq(e.field("face")?.as_str_raw()?, "display")
-                    path: e.field("path")?.as_str()?
-                    weight: read_u32(e.field("weight")?)?
-                })
+                h.fonts.push(read_font(e)?)
             }
         }
     }
@@ -314,6 +328,24 @@ pub fn put_shown(mut out: std.bytes.Bytes, seq: u64, t_ns: u64) {
     out.push_str(",\"t\":")
     out.push_u64(t_ns)
     out.push_str("}\n")
+}
+
+/// `{"e":"boxes","b":[[id,x,y,w,h],...]}`
+pub fn put_boxes(mut out: std.bytes.Bytes, boxes: [(u32, ui.Rect)]) {
+    out.push_str("{\"e\":\"boxes\",\"b\":[")
+    let first = true
+    for (id, r) in boxes {
+        out.push_str(if first { "[" } else { ",[" })
+        first = false
+        put_num(mut out, id.to_f32())
+        let sides: [f32; 4] = [r.x, r.y, r.w, r.h]
+        for x in sides {
+            out.push_str(",")
+            put_num(mut out, x)
+        }
+        out.push_str("]")
+    }
+    out.push_str("]}\n")
 }
 
 pub fn put_err(mut out: std.bytes.Bytes, msg: str) {

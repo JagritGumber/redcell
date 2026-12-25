@@ -3,19 +3,20 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ReactNode } from "react";
 import { ContinuousEventPriority, DiscreteEventPriority } from "react-reconciler/constants";
-import type { FromHost, Hello } from "../../protocol/src/index.ts";
+import type { Font, FromHost, Hello } from "../../protocol/src/index.ts";
+import { onTheme, themeFonts } from "../../tailwind/src/index.ts";
 import { HostConnection, type Stats } from "./connection.ts";
 import { deliver, type KeyListener } from "./events.ts";
 import { consoleLogger, type Logger, OnceLogger } from "./log.ts";
 import { connectRefresh, type ErrorInfo, R, runEvent } from "./reconciler.ts";
 import { type ClassResolver, defaultClassNames } from "./style.ts";
-import { findHost, SpawnTransport, type Transport } from "./transport.ts";
+import { cannotOpen, findHost, SpawnTransport, whyNoWindow, type Transport } from "./transport.ts";
 import { Container } from "./tree.ts";
 
 export interface CloseInfo { code: number | null; reason: string }
 
 export interface RootOptions extends Partial<Hello> {
-  /** Host binary. Default: REDCELL_HOST, then dist/host or .cache/host upwards from here. */
+  /** Host binary. Default: REDCELL_HOST, then dist/kiln/host or .cache/host upwards from here. */
   hostPath?: string;
   /** Replaces the spawned process, for example with a FakeHost. */
   transport?: Transport;
@@ -35,6 +36,8 @@ export interface Root {
   /** Unmounts the app and closes the window. Does not end this process. */
   unmount(): void;
   readonly host: HostConnection;
+  /** The live tree, for tools. @internal */
+  readonly container: Container;
   /** Keys no text field used, unless an onKeyDown handler stopped them. Returns the unsubscribe function. */
   onKey(fn: KeyListener): () => void;
   /** The window was closed by the user or the host died. May be async; the process waits up to 1 s. */
@@ -51,13 +54,27 @@ function defaultSrc(src: string): string | undefined {
 const errorText = (err: unknown) => (err instanceof Error ? (err.stack?.includes(err.message) ? err.stack : `${err}\n${err.stack ?? ""}`) : String(err));
 
 export function createRoot(options: RootOptions = {}): Root {
-  const { hostPath, transport: given, classNames, resolveSrc = defaultSrc, exitOnClose = !given, errorNotice = true, logger, ...hello } = options;
+  const { hostPath, transport: given, classNames, resolveSrc = defaultSrc, exitOnClose = !given, errorNotice = true, logger, fonts: own = [], ...hello } = options;
   const log = new OnceLogger(logger ?? consoleLogger);
-  const transport = given ?? new SpawnTransport(findHost(hostPath));
-  for (const f of hello.fonts ?? []) if (!existsSync(f.path)) log.warn(`font file not found: ${f.path}`);
+  const why = given || hostPath ? undefined : cannotOpen();
+  if (why) { log.error(why); process.exit(1); }
+  const { WAYLAND_DISPLAY, WAYLAND_SOCKET, REDCELL_HEADLESS, DISPLAY } = process.env;
+  if (!given && DISPLAY && !WAYLAND_DISPLAY && !WAYLAND_SOCKET && !REDCELL_HEADLESS) log.warn("this is an X11 session: the window opens, but redcell is tested on Wayland and only briefly on X11");
+  const hostFile = given ? "" : findHost(hostPath);
+  const transport = given ?? new SpawnTransport(hostFile);
+  let opened = false;
+  // Fonts named here win over those of the theme.
+  const fontsNow = (): Font[] => [...own, ...(classNames ? [] : themeFonts().filter((f) => !own.some((o) => o.face === f.face)))];
+  let fonts = fontsNow();
+  for (const f of fonts) if (f.path.includes("/") && !existsSync(f.path)) log.warn(`font file not found: ${f.path}`);
 
   const host = new HostConnection(transport, log);
-  const container = new Container(host, log, { classNames: classNames ?? defaultClassNames(log), resolveSrc });
+  const container = new Container(host, log, { classNames: classNames ?? defaultClassNames, resolveSrc });
+  const offTheme = classNames ? () => {} : onTheme(() => {
+    const next = fontsNow(), changed = JSON.stringify(next) !== JSON.stringify(fonts);
+    fonts = next;
+    container.restyle(changed ? fonts : undefined);
+  });
   const keyListeners = new Set<KeyListener>();
   const closeListeners = new Set<(info: CloseInfo) => void | Promise<void>>();
   let closeSent = false;
@@ -81,7 +98,8 @@ export function createRoot(options: RootOptions = {}): Root {
 
   const onEvent = (m: FromHost) => {
     switch (m.e) {
-      case "ready": case "resize": case "shown": case "err": return;
+      case "ready": opened = true; return;
+      case "resize": case "shown": case "boxes": case "err": return;
       case "closed":
         // The host quits once its stdin ends; the user's part is over now.
         transport.close();
@@ -106,14 +124,18 @@ export function createRoot(options: RootOptions = {}): Root {
     () => {},
   );
 
-  host.start({ title: "redcell", w: 1200, h: 760, ...hello }, onEvent, (code, reason, asked) => {
+  host.start({ title: "redcell", w: 1200, h: 760, ...hello, ...(fonts.length && { fonts }) }, onEvent, (code, reason, asked) => {
     if (asked || unmounted) return;
-    if (!closeSent) log.error(`the host ended unexpectedly (${reason})`);
+    if (!closeSent) {
+      const hint = !opened && hostFile ? whyNoWindow(hostFile, code) : undefined;
+      log.error(opened || !hint ? `the host ended unexpectedly (${reason})` : `the window could not open (${reason}): ${hint}`);
+    }
     closed({ code, reason });
   });
 
   return {
     host,
+    container,
     stats: host.stats,
     render(el) {
       if (unmounted) throw new Error("react-blood: cannot render into an unmounted root");
@@ -123,6 +145,7 @@ export function createRoot(options: RootOptions = {}): Root {
     unmount() {
       if (unmounted) return;
       unmounted = true;
+      offTheme();
       R.updateContainerSync(null, fiberRoot, null, null);
       R.flushSyncWork();
       R.flushPassiveEffects();
@@ -142,4 +165,5 @@ export { BloodElement } from "./tree.ts";
 export { HostConnection, type Stats } from "./connection.ts";
 export { findHost, SpawnTransport, type Transport, type TransportHandlers } from "./transport.ts";
 export type { ClassResolver } from "./style.ts";
-export type { Logger } from "./log.ts";
+export { type Logger, setLocator } from "./log.ts";
+export type { Font, Hello } from "../../protocol/src/index.ts";

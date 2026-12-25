@@ -4,7 +4,10 @@ import type { Style } from "@redcell/protocol";
 import { defaultsSource } from "../scripts/gen.ts";
 import { supportedMarkdown } from "../scripts/supported.ts";
 import { resetWarnings, resolve, warn } from "../src/index.ts";
+import { setTheme } from "../src/index.ts";
 import { TABLE } from "../src/utilities.ts";
+
+setTheme("theme.css", await Bun.file(`${import.meta.dir}/../../../apps/player/theme.css`).text());
 
 const INK = 0x2b1a12ff, CLAY = 0xc8451bff;
 
@@ -35,15 +38,15 @@ const cases: Record<string, [classes: string, style: Style][]> = {
     ["opacity-50", { op: 0.5 }], ["opacity-100", {}],
   ],
   text: [
-    ["text-sm", { fs: 14, lh: 20 }], ["text-5xl", { fs: 48, lh: 48 }], ["text-sm leading-6", { fs: 14, lh: 24 }], ["text-sm leading-tight", { fs: 14, lh: 17.5 }], ["text-sm/6", { fs: 14, lh: 24 }],
-    ["text-[13px]", { fs: 13, lh: 19.5 }], ["text-[13px]/[1.2]", { fs: 13, lh: 15.6 }], ["leading-6", { lh: 24 }], ["text-clay", { fg: CLAY }],
-    ["tracking-tight", { ls: -0.025 }], ["tracking-[0.2em]", { ls: 0.2 }], ["text-[10px] tracking-[1px]", { fs: 10, lh: 15, ls: 0.1 }],
+    ["text-sm", { fs: 14, lr: 1.4286 }], ["text-5xl", { fs: 48, lr: 1 }], ["text-sm leading-6", { fs: 14, lh: 24 }], ["text-sm leading-tight", { fs: 14, lr: 1.25 }], ["text-sm/6", { fs: 14, lh: 24 }],
+    ["text-[13px]", { fs: 13 }], ["text-[13px]/[1.2]", { fs: 13, lr: 1.2 }], ["leading-6", { lh: 24 }], ["text-clay", { fg: CLAY }],
+    ["tracking-tight", { ls: -0.025 }], ["tracking-[0.2em]", { ls: 0.2 }], ["text-[10px] tracking-[1px]", { fs: 10, lsp: 1 }],
     ["font-semibold font-display", { fw: 600, ff: "display" }], ["font-normal", { fw: 400 }], ["font-extrabold font-sans", { fw: 800, ff: "sans" }], ["text-center", { ta: "center" }],
     ["truncate", { trunc: 1 }], ["whitespace-nowrap", { trunc: 1 }], ["line-clamp-2", { clamp: 2 }], ["uppercase tabular-nums", { tab: 1, up: 1 }],
   ],
   motion: [
     ["transition", { tr: 150 }], ["transition-colors duration-300", { tr: 300 }], ["duration-[0.4s] ease-out", { tr: 400 }], ["transition duration-0", {}], ["transition-none duration-300", {}],
-    ["cursor-pointer select-none object-cover", { cur: "pointer" }], ["group", { group: 1 }],
+    ["cursor-pointer select-none object-cover", { fit: "cover", cur: "pointer" }], ["group", { group: 1 }],
   ],
   states: [
     ["hover:bg-ink", { hover: { bg: INK } }], ["active:opacity-100", { active: { op: 1 } }], ["focus:border-clay", { focus: { bc: CLAY } }], ["focus-visible:border-clay focus:border-ink", { focus: { bc: CLAY } }],
@@ -82,7 +85,6 @@ const complaints: [string, RegExp][] = [
   ["bg-ink!", /important/],
   ["gap-2", /without flex or grid/],
   ["relative top-1", /only work together with absolute/],
-  ["leading-tight", /16px is assumed/],
   ["block line-clamp-2", /line-clamp-\* has no effect/],
   ["shadow-md shadow-clay/20", /always black/],
   ["via-ink", /two stops/],

@@ -15,7 +15,9 @@ process.argv.splice(1, process.argv.length, entry, ...rest);
 process.env.NODE_ENV = "development";
 
 const { startDev } = await import("./session.ts");
-const { sourceStack } = await import("./errors.ts");
+const { placeIn, sourceStack } = await import("./errors.ts");
+const { setLocator } = await import("../../react-blood/src/log.ts");
+setLocator(placeIn);
 
 // Errors from event handlers and effects reach the console; name source lines there too.
 for (const level of ["error", "warn"] as const) {

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 export interface TransportHandlers {
@@ -17,7 +17,31 @@ export interface Transport {
   readonly queued: number;
 }
 
-/** The host binary: explicit path, then REDCELL_HOST, then dist/ and .cache/ upwards from here. */
+/** Why a window cannot open here, as far as it can be known before trying. */
+export function cannotOpen(env: Record<string, string | undefined> = process.env): string | undefined {
+  if (process.platform !== "linux" || process.arch !== "x64") return `redcell runs on Linux x64 only for now, and this is ${process.platform} ${process.arch}`;
+  if (env.REDCELL_HEADLESS || env.WAYLAND_DISPLAY || env.WAYLAND_SOCKET || env.DISPLAY) return;
+  return "there is no display here: neither WAYLAND_DISPLAY nor DISPLAY is set. redcell needs a desktop session, Wayland by preference";
+}
+
+const DRIVERS = ["/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d", "/usr/local/share/vulkan/icd.d"];
+const PACKAGES = "libwayland-client, libxkbcommon, libxcb, libxcb-randr, harfbuzz, fontconfig, freetype and libdbus";
+/** What most likely went wrong when the host ended before its window was open. */
+export function whyNoWindow(host: string, code: number | null): string | undefined {
+  const { stdout, stderr } = Bun.spawnSync(["/bin/sh", "-c", 'LC_ALL=C ldd "$0" 2>&1; ldconfig -p 2>/dev/null | grep -o "libvulkan.so.1" | head -1', host]);
+  const text = `${stdout}${stderr}`;
+  const glibc = [...text.matchAll(/version `GLIBC_([\d.]+)' not found/g)].map((m) => m[1]);
+  if (glibc.length || /musl/.test(text)) return "this host was built on a system with a newer glibc: build it here with scripts/build";
+  const missing = [...text.matchAll(/^\s*(\S+) => not found/gm)].map((m) => m[1]);
+  if (missing.length) return `these system libraries are missing: ${missing.join(", ")}. redcell needs ${PACKAGES}`;
+  if (code === 0) return;
+  if (/^\s*lib\S+ => /m.test(text) && !text.includes("libvulkan.so.1\n")) return "the Vulkan loader (libvulkan.so.1) was not found. Install it together with the Vulkan driver of your graphics card";
+  const drivers = process.env.VK_DRIVER_FILES || process.env.VK_ICD_FILENAMES || DRIVERS.some((d) => { try { return readdirSync(d).some((f) => f.endsWith(".json")); } catch { return false; } });
+  if (!drivers) return "no Vulkan driver was found. Install the one for your graphics card, for example mesa-vulkan-drivers";
+  return "if the lines above name Vulkan or an adapter, the Vulkan driver does not work: check it with `vulkaninfo --summary`";
+}
+
+/** The host binary: explicit path, REDCELL_HOST, beside a built app, or dist/ and .cache/ upwards from here. */
 export function findHost(explicit?: string): string {
   if (explicit) return resolve(explicit);
   const env = process.env.REDCELL_HOST;
@@ -25,6 +49,7 @@ export function findHost(explicit?: string): string {
   // A release keeps the host beside the app binary.
   const beside = join(dirname(process.execPath), "host");
   if (existsSync(beside)) return beside;
+  if (process.platform !== "linux" || process.arch !== "x64") throw new Error(`redcell runs on Linux x64 only for now, and this is ${process.platform} ${process.arch}`);
   const tried: string[] = [beside];
   for (const start of new Set([dirname(process.execPath), process.cwd(), import.meta.dir])) {
     for (let dir = start; ; dir = dirname(dir)) {
@@ -36,7 +61,7 @@ export function findHost(explicit?: string): string {
       if (dirname(dir) === dir) break;
     }
   }
-  throw new Error(`react-blood: no host binary. Set REDCELL_HOST or build one. Looked in:\n  ${tried.join("\n  ")}`);
+  throw new Error(`redcell: the program that draws the window was not found. Build it with scripts/build, or set REDCELL_HOST. Looked in:\n  ${tried.join("\n  ")}`);
 }
 
 const isPromise = (v: unknown): v is Promise<unknown> => typeof (v as Promise<unknown> | null)?.then === "function";
@@ -58,9 +83,9 @@ export class SpawnTransport implements Transport {
 
   start(h: TransportHandlers) {
     try {
-      this.#proc = Bun.spawn(this.#cmd, { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+      this.#proc = Bun.spawn(this.#cmd, { stdin: "pipe", stdout: "pipe", stderr: "inherit", env: process.env });
     } catch (err) {
-      throw new Error(`react-blood: cannot start the host ${this.#cmd[0]}: ${(err as Error).message}`, { cause: err });
+      throw new Error(`redcell: cannot start the host ${this.#cmd[0]}: ${(err as Error).message}`, { cause: err });
     }
     const proc = this.#proc;
     const drained = (async () => {

@@ -11,6 +11,7 @@ The generic window program. It reads JSON lines from stdin, keeps a tree of node
 | `tree.blood` | the ops, and the links between nodes |
 | `draw.blood`, `style.blood` | the tree as `ui.View` calls |
 | `input.blood` | pointer, keys and text fields |
+| `faces.blood` | which font file and settings each kind of text gets |
 | `media.blood` | images and icons |
 | `types.blood` | the types they share |
 
@@ -29,6 +30,7 @@ blood test host
 |---|---|
 | `REDCELL_HEADLESS=1` | render offscreen at 1x with no window and no display server |
 | `REDCELL_SHOT=path` | save one PNG after the first commit is shown and 400 ms pass without another. Needs `REDCELL_HEADLESS=1`: the renderer keeps no readable copy of a real window, so use a screenshot tool for those. |
+| `REDCELL_SHOT_MS=N` | that pause in ms |
 | `REDCELL_TIMING=1` | print `timing in NS` when a commit is about to be read and `timing out NS` when events were written, on stderr (CLOCK_MONOTONIC; `bench/run.ts counter` uses it) |
 
 ## Behaviour worth knowing
@@ -70,3 +72,6 @@ the window, so a 200 KB commit through a pipe would cost four frames.
 `30-input.patch` is for `input.blood`: `on_window_key` hears the keys nothing used, `control_hints` sets
 the hand cursor and keeps clickable boxes out of the Tab order, and a caret inside a field keeps its
 place when the app rewrites the value.
+
+`40-text.patch` lets a face carry a line height, letter spacing, weight and equal-width digits, laid out like a CSS line box.
+`50-long-words.patch` lets a word wider than its box run over the edge instead of breaking it.

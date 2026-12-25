@@ -14,11 +14,11 @@ export interface Style {
   w?: number; h?: number; wp?: number; hp?: number;
   minw?: number; maxw?: number; minh?: number; maxh?: number; sq?: 1;
   rel?: 1; abs?: 1; t?: number; r_?: number; b?: number; l?: number; z?: number;
-  ov?: "hidden"; sy?: 1;
+  ov?: "hidden"; sy?: 1; /** object-fit; stretched without it */ fit?: "cover" | "contain";
   bg?: Rgba; fg?: Rgba; grad?: { from: Rgba; to: Rgba; dir: "r" | "b" };
   bw?: number; bc?: Rgba; r?: number; op?: number; sh?: { b: number; y: number; a: number };
-  fs?: number; lh?: number; fw?: number; ff?: "sans" | "display"; ta?: "left" | "center" | "right";
-  trunc?: 1; clamp?: number; tab?: 1; ls?: number; up?: 1;
+  fs?: number; /** Line height in px, or as a multiple of the size. */ lh?: number; lr?: number; fw?: number; /** A `face` of `hello.fonts`. */ ff?: string; ta?: "left" | "center" | "right";
+  trunc?: 1; clamp?: number; tab?: 1; /** Letter spacing in em, or in px. */ ls?: number; lsp?: number; up?: 1;
   hover?: StatePaint; active?: StatePaint; focus?: StatePaint; ghover?: StatePaint; group?: 1; cur?: "pointer";
   tr?: number; start?: { op?: number; y?: number };
 }
@@ -29,17 +29,22 @@ export interface Props {
   s?: number; on?: number; src?: string; svg?: string; val?: string; ph?: string;
   /** The `n` of the last `change` seen when `val` was written; the host ignores a `val` older than its last edit. Absent = 0. */
   ve?: number; label?: string;
-  dis?: 1; k?: string; wp?: number; hp?: number;
+  dis?: 1; /** an inline element without a display class */ il?: 1; k?: string; wp?: number; hp?: number;
 }
 
 export type Op =
   | ["n", number, NodeTag, Props] | ["p", number, Props] | ["t", number, string]
   | ["a", number, number] | ["i", number, number, number] | ["r", number, number]
-  | ["s", number, Style] | ["title", string] | ["focus", number] | ["quit"];
+  | ["s", number, Style] | ["title", string] | ["focus", number] | ["fonts", Font[]]
+  /** Asks for a `boxes` event once this commit is shown. For tests. */
+  | ["boxes"] | ["quit"];
+
+/** A font file, or installed families separated by commas, for the weights from `weight` to `to`. */
+export interface Font { face: string; path: string; weight: number; to?: number }
 
 export interface Hello {
   title: string; w: number; h: number; minW?: number; minH?: number; bg?: Rgba;
-  fonts?: { face: "sans" | "display"; path: string; weight: number }[];
+  fonts?: Font[];
 }
 export type ToHost = { hello: Hello } | { seq: number; ops: Op[] };
 
@@ -52,6 +57,7 @@ export type FromHost =
   | { e: "key"; key: string; mods?: Mods }
   | { e: "resize"; w: number; h: number }
   | { e: "shown"; seq: number; t: number }
+  | { e: "boxes"; b: [id: number, x: number, y: number, w: number, h: number][] }
   | { e: "err"; msg: string }
   | { e: "closed" };
 

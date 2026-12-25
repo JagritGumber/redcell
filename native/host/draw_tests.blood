@@ -292,12 +292,13 @@ test "text: wraps at the width it gets, clamps to whole lines, and keeps its lin
     let w = shot(p)
     assert off_by(w, one, 0.0, 0.0, 80.0, 30.0) == ""
     assert off_by(w, two, 0.0, 30.0, 80.0, 38.4) == ""
-    assert off_by(w, cut, 0.0, 68.4, 80.0, 40.4) == ""
+    assert off_by(w, cut, 0.0, 68.4, 80.0, 38.4) == ""
 }
 
 test "text: a tight single line is as tall as its line height" {
     let p = page()
-    let a = p.div(0, Spec { fs: .Some(40.0), lh: .Some(40.0) })
+    // The test font has one line height; wrapped text gets its own from the face (`bench/match`).
+    let a = p.div(0, Spec { fs: .Some(40.0), lh: .Some(40.0), trunc: true })
     let _ = p.say(a, "Now playing")
     let b = p.div(0, Spec { fs: .Some(40.0), lh: .Some(40.0) })
     let _ = p.say(b, "Library")
@@ -312,7 +313,7 @@ test "text: neighbouring leaves are one run, and text among elements is one line
     let _ = p.say(a, "12")
     let mixed = p.div(0, Spec {})
     let hi = p.say(mixed, "Hi")
-    let bold = p.div(mixed, Spec { fw: .Some(700) })
+    let bold = p.add(mixed, Node { id: 0, tag: .Box, inline: true }, Spec { fw: .Some(700) })
     let _ = p.say(bold, "Bo")
     let w = shot(p)
     assert off_by(w, first, 0.0, 0.0, 400.0, 24.0) == ""
@@ -464,15 +465,38 @@ test "colours: translucent paint matches a browser over a known colour" {
     assert near(css_color(0x00000080u32, .None).a, 0.784)
 }
 
-test "faces: weight and family pick the registered slot" {
-    let k = Ink {}
-    assert k.face() == ui.FACE_USER
-    assert k.inherit(Spec { fw: .Some(500) }).face() == ui.FACE_USER + 1
-    assert k.inherit(Spec { fw: .Some(600) }).face() == ui.FACE_USER + 2
-    assert k.inherit(Spec { fw: .Some(900) }).face() == ui.FACE_USER + 3
-    assert k.inherit(Spec { display: .Some(true) }).face() == ui.FACE_USER + 4
-    assert k.inherit(Spec { display: .Some(true), fw: .Some(700) }).face() == ui.FACE_USER + 5
-    assert k.inherit(Spec { display: .Some(true), fw: .Some(800) }).face() == ui.FACE_USER + 6
+test "faces: CSS weight matching, one slot for each kind of text, low lines in the upper half" {
+    // The weight asked for, then lighter and heavier files in the order CSS prefers them.
+    assert weight_gap(400, 400, 400) == 0 && weight_gap(650, 100, 900) == 0
+    assert weight_gap(400, 500, 500) < weight_gap(400, 300, 300) && weight_gap(400, 300, 300) < weight_gap(400, 600, 600)
+    assert weight_gap(700, 800, 800) < weight_gap(700, 600, 600) && weight_gap(300, 200, 200) < weight_gap(300, 400, 400)
+    let sans = family_id(b"sans")
+    let p = page()
+    p.m.faces.files = [
+        FontReg { family: sans, path: "/s4", weight: 400, to: 400 }
+        FontReg { family: sans, path: "/s7", weight: 700, to: 700 }
+        FontReg { family: family_id(b"display"), path: "/d", weight: 300, to: 800 }
+    ]
+    let plain = p.div(0, Spec {})
+    let _ = p.say(plain, "a")
+    let same = p.div(0, Spec { fw: .Some(500) })
+    let _ = p.say(same, "b")
+    let title = p.div(0, Spec { ff: .Some(family_id(b"display")), fw: .Some(900), fs: .Some(40.0), lr: .Some(1.0), ls: .Some(-0.02), tab: .Some(true) })
+    let _ = p.say(title, "c")
+    assert p.m.faces.collect(p.t)
+    let f = p.m.faces.fresh
+    assert f.len() == 2 && f[0].slot == 16 && f[1].slot == 128
+    assert f[0].spec == "/s4\u{1f}ls=0.0\u{1f}lh=1.5"
+    assert f[1].spec == "/d\u{1f}ls=-0.02\u{1f}lh=1.0\u{1f}wg=800\u{1f}tn=1"
+    let w = shot(p)
+    let at = w.slab.v.decl.find(node_key(title + 1)) ?? ui.NO_NODE
+    assert w.slab.v.decl.font[at.to_u64()].face == 128u8
+}
+
+test "text: a child keeps the ratio of an inherited line height and the points of letter spacing" {
+    let k = Ink {}.inherit(Spec { fs: .Some(20.0), lr: .Some(1.25), ls: .Some(0.1) }).inherit(Spec { fs: .Some(10.0) })
+    assert near(k.line(), 12.5) && near(k.ls, 2.0)
+    assert near(k.inherit(Spec { lh: .Some(30.0) }).inherit(Spec { fs: .Some(12.0) }).line(), 30.0)
 }
 
 priv fn no_op(mut _p: Page, move _m: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> { cmds }

@@ -1,8 +1,9 @@
 // The retained tree on the React side. React may create instances and throw them away, so nothing is
 // sent until an instance is placed under a parent the host already knows.
-import { On, type NodeTag, type Op, type Props } from "../../protocol/src/index.ts";
+import { type Font, On, type NodeTag, type Op, type Props, type Style } from "../../protocol/src/index.ts";
 import type { HostConnection } from "./connection.ts";
 import type { OnceLogger } from "./log.ts";
+import { ignoredProp } from "./props.ts";
 import { type ClassResolver, type InlineStyle, readInline, StyleTable, parseLength } from "./style.ts";
 import { serializeSvg } from "./svg.ts";
 
@@ -13,6 +14,17 @@ const BOXES = new Set(
   ("div p span h1 h2 h3 h4 h5 h6 section main header footer aside nav ul ol li label form article figure figcaption " +
     "strong b em i small a dl dt dd").split(" "),
 );
+/** Boxes that sit side by side in a block, unless a class gives them another display. The host knows it of buttons and fields. */
+const INLINE = new Set("span a label strong b em i small".split(" "));
+const DISPLAY = /(^|\s)(block|flex|grid)(\s|$)/;
+const POSITIONED = /(^|\s)(relative|absolute)(\s|$)/;
+const classOf = (n: Instance) => (typeof n.props.className === "string" ? n.props.className : "");
+/** What Tailwind leaves of the browser's own look. */
+const LOOK: Record<string, Style> = { strong: { fw: 700 }, b: { fw: 700 } };
+const ODD: Record<string, string> = {
+  em: "<em> is drawn upright: italics are not available", i: "<i> is drawn upright: italics are not available",
+  small: "<small> does not make text smaller here: give it a text size", textarea: "<textarea> is a field of one line here",
+};
 const OWN_TAG: Record<string, NodeTag> = { button: "button", input: "input", textarea: "input", img: "img", svg: "svg" };
 const LEAVES = new Set<NodeTag>(["input", "img", "svg"]);
 /** Elements that never become a node. `title` sets the window title. */
@@ -37,6 +49,8 @@ export class Instance {
   live = false;
   /** JSON of the last props sent, without `val`. */
   sent = "";
+  /** React's own node, asked for the place of a warning. */
+  fiber: unknown;
   /** The style id in `sent`. */
   sid = 0;
   /** What the host's text field shows, as far as we know; undefined = in doubt. */
@@ -133,7 +147,15 @@ export class Container {
     this.#styles = new StyleTable(opts.classNames, log, (op) => this.#ops.push(op));
   }
 
-  create(type: string, props: AnyProps, inSvg: boolean): Instance {
+  create(type: string, props: AnyProps, inSvg: boolean, fiber?: unknown): Instance {
+    this.log.fiber = fiber;
+    const inst = this.#create(type, props, inSvg);
+    this.log.fiber = undefined;
+    inst.fiber = fiber;
+    return inst;
+  }
+
+  #create(type: string, props: AnyProps, inSvg: boolean): Instance {
     if (inSvg) return new Instance(this, type, props, null, true);
     if (INERT.has(type)) return new Instance(this, type, props, null, false);
     let tag = OWN_TAG[type];
@@ -141,6 +163,7 @@ export class Container {
       tag = "box";
       if (!BOXES.has(type)) this.log.once(`tag:${type}`, `<${type}> has no native meaning here; it is drawn as a plain box`);
     }
+    if (ODD[type]) this.log.once(`odd:${type}`, ODD[type]);
     if (type === "input" && TYPED_INPUTS.has(props.type)) {
       this.log.once(`input:${props.type}`, `<input type="${props.type}"> is drawn as a plain text field${props.type === "password" ? "; its text is VISIBLE" : ""}`);
     }
@@ -183,7 +206,7 @@ export class Container {
 
   clear() { while (this.kids.length) this.remove(this, this.kids.at(-1)!); }
 
-  update(inst: Instance, props: AnyProps) { inst.props = props; this.touch(inst); }
+  update(inst: Instance, props: AnyProps, fiber?: unknown) { inst.props = props; inst.fiber = fiber ?? inst.fiber; this.touch(inst); }
 
   setText(inst: Instance, text: string) {
     inst.text = text;
@@ -222,11 +245,20 @@ export class Container {
     const ops = this.#ops;
     this.#ops = [];
     this.conn.sendOps(ops);
+    if (!this.#notice) this.#styles.reuse();
     if (this.#styles.full && !this.#notice) {
       const used = new Set<number>();
       for (const n of this.nodes.values()) if (n.sid) used.add(n.sid);
       this.#styles.sweep(used);
     }
+  }
+
+  /** The theme changed: every node gets its style again, and the host the fonts when those are new. */
+  restyle(fonts?: Font[]) {
+    if (fonts) this.#ops.push(["fonts", fonts]);
+    this.#styles.forget();
+    for (const n of this.nodes.values()) if (n.tag) this.touch(n);
+    this.#flushSoon();
   }
 
   #flushSoon() {
@@ -295,7 +327,17 @@ export class Container {
     this.#ops.push(["n", inst.id, inst.tag!, props]);
     if (inst.props.autoFocus) this.#focusNext = inst;
     if (!takesKids(inst)) return;
+    if (inst.kids.length > 1 && inst.kids.some((k) => k.type === "#text" && k.text.trim()) && inst.kids.some((k) => k.tag && INLINE.has(k.type)) && !/(^|\s)(flex|grid)(\s|$)/.test(String(inst.props.className ?? ""))) {
+      this.log.fiber = inst.fiber;
+      this.log.once("mixed", "text next to elements such as <b> or <a> is one line here: it does not wrap as a paragraph");
+      this.log.fiber = undefined;
+    }
     for (const kid of inst.kids) {
+      if (POSITIONED.test(classOf(kid)) && /(^|\s)absolute(\s|$)/.test(classOf(kid)) && !POSITIONED.test(classOf(inst))) {
+        this.log.fiber = kid.fiber;
+        this.log.once("absolute", "an absolute element is placed against its parent here: add relative to the parent");
+        this.log.fiber = undefined;
+      }
       if (!hasNode(kid)) { this.#activateInert(kid); continue; }
       this.#materialize(kid);
       this.#ops.push(["a", inst.id, kid.id]);
@@ -330,12 +372,22 @@ export class Container {
   }
 
   #wire(inst: Instance): Props {
+    this.log.fiber = inst.fiber;
+    const out = this.#props(inst);
+    this.log.fiber = undefined;
+    return out;
+  }
+
+  #props(inst: Instance): Props {
     const p = inst.props;
     const out: Props = {};
     const inline = p.style && typeof p.style === "object" ? readInline(p.style as InlineStyle, this.log) : undefined;
     const sized = inst.tag === "img" || inst.tag === "svg";
     const size = sized ? { w: attrLength(p.width), h: attrLength(p.height) } : undefined;
-    const s = this.#styles.id(typeof p.className === "string" ? p.className : "", inline?.style, size, inst.hidden);
+    for (const name in p) { const why = ignoredProp(inst.type, name, p[name]); if (why) this.log.once(`prop:${why}`, why); }
+    const cls = typeof p.className === "string" ? p.className : "";
+    const s = this.#styles.id(cls, inline?.style, size, inst.hidden, LOOK[inst.type]);
+    if (INLINE.has(inst.type) && !DISPLAY.test(cls)) out.il = 1;
     if (s) out.s = s;
     inst.sid = s ?? 0;
     const on = this.#mask(inst);

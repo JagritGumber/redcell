@@ -1,6 +1,4 @@
-/* The one source of truth for design tokens. `src/theme.ts` parses it for the Blood host, and the
-   comparison builds import it into real Tailwind after `@import "tailwindcss"`.
-   Colors: hex or oklch(). Also read: --font-sans/--font-display, --radius-*, --text-*. */
+/* The design tokens of Kiln. The native build and the comparison builds with real Tailwind both read this file. */
 @theme {
   --color-paper: #F4EBDD;
   --color-paper-2: #EADDC8;

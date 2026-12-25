@@ -16,7 +16,8 @@ is one-shot per turn: do ONE bounded read per wake, never loop until it would bl
 
 ## Bun -> host
 
-- `{"hello":{"title","w","h","minW","minH","bg","fonts":[{"face","path","weight"}]}}` first line, once.
+- `{"hello":{"title","w","h","minW","minH","bg","fonts":[{"face","path","weight","to"}]}}` first line, once.
+  `face` is the name behind `font-`, `path` a file or installed families separated by commas, for the weights `weight` to `to`.
 - `{"seq":n,"ops":[...]}` one per React commit, applied atomically, then drawn once. Ops are arrays:
 
 | op | meaning |
@@ -29,6 +30,8 @@ is one-shot per turn: do ONE bounded read per wake, never loop until it would bl
 | `["r",parent,child]` | remove and free the whole subtree |
 | `["s",sid,style]` | define style `sid` before first use. A `sid` that no node uses any more may be defined again |
 | `["title",string]` | window title |
+| `["fonts",[...]]` | replaces the fonts of `hello` |
+| `["boxes"]` | for tests: answer with a `boxes` event once this commit is shown |
 | `["focus",id]` | focus a node |
 | `["quit"]` | close |
 
@@ -37,7 +40,7 @@ nav ul li label` -> `box`; `button`, `input`, `img`, `svg` keep their tag.
 
 Props (all optional): `s` style id, `on` handler bitmask, `src` absolute path, `svg` full SVG document
 text, `val` input value, `ph` placeholder, `label` accessible label, `dis` disabled, `k` stable key
-string, `wp`/`hp` inline percent width/height (0..100), `x`/`y` unused.
+string, `il` 1 for an inline element without a display class, `wp`/`hp` inline percent width/height (0..100), `x`/`y` unused.
 `ve` edit number: `val` is a reply to the `change` with that `n`. The host ignores a `val` whose `ve`
 (missing = 0) is older than its last edit, so a late echo never undoes newer typing.
 `on` bits: 1 click, 2 pointer (down/move/up), 4 change, 8 submit (Enter), 16 focus/blur, 32 keydown,
@@ -50,7 +53,7 @@ string, `wp`/`hp` inline percent width/height (0..100), `x`/`y` unused.
 `{"e":"change","id","v","n"}` (n counts edits of that field), `{"e":"submit","id"}`, `{"e":"focus","id"}`, `{"e":"blur","id"}`,
 `{"e":"key","key","mods":{"ctrl","shift","alt","meta"}}` (DOM key names; only when no text field used it),
 `{"e":"resize","w","h"}`, `{"e":"shown","seq","t"}` (t = CLOCK_MONOTONIC ns when the frame with that
-commit was handed to the GPU), `{"e":"err","msg"}`, `{"e":"closed"}`.
+commit was handed to the GPU), `{"e":"err","msg"}`, `{"e":"boxes","b":[[id,x,y,w,h],...]}`, `{"e":"closed"}`.
 A click on a node without a handler goes to the nearest ancestor that has one; React bubbling then
 happens on the Bun side.
 
@@ -67,14 +70,15 @@ Colors are integers `0xRRGGBBAA`.
 - Overflow: `ov` `"hidden"`, `sy` 1 (overflow-y-auto).
 - Paint: `bg`, `fg`, `grad` `{from,to,dir:"r"|"b"}`, `bw`, `bc`, `r` radius (9999 = capsule), `op` 0..1,
   `sh` `{b,y,a}` shadow blur, offset, alpha.
-- Text: `fs` size, `lh` line height px, `fw` 400..900, `ff` family key `"sans"|"display"`, `ta`
-  `"left|center|right"`, `trunc` 1, `clamp` lines, `tab` 1 (tabular-nums), `ls` letter-spacing em, `up` 1 uppercase.
+- Text: `fs` size, `lh` line height px or `lr` as a multiple of the size (1.5 unless set), `fw` 1..1000, `ff` family name, `ta`
+  `"left|center|right"`, `trunc` 1, `clamp` lines, `tab` 1 (tabular-nums), `ls` letter-spacing em or `lsp` px, `up` 1 uppercase.
+- Picture: `fit` `"cover"|"contain"` (stretched without it).
 - State: `hover`, `active`, `focus`, `ghover` (group-hover): partial `{bg,fg,bc,op}`. `group` 1. `cur` `"pointer"`.
 - Motion: `tr` ms (spring settling time), `start` `{op,y}` entry state from `starting:`.
 
 ## CSS meaning the host must supply
 
-- Color, `fs`, `lh`, `fw`, `ff`, `ta`, `ls`, `up`, `tab` inherit from the parent.
+- Color, `fs`, `lh`, `lr`, `fw`, `ff`, `ta`, `ls`, `lsp`, `up`, `tab` inherit from the parent.
 - In a row, a child's width hugs unless `w`/`wp`/`grow`; its height fills when align is stretch (the
   default). In a col or block, a child's width fills unless sized or align is not stretch; height hugs.
 - `grow` = Fill on the main axis. `abs` children leave the flow and sit in a stack over the parent box.
@@ -88,7 +92,7 @@ How the files of `native/host` call each other.
 - `draw(t, m, mut v)` declares the whole window. Node keys come from the node id, so identity is stable.
 - `attach(n, button, mut v)` called by draw right after closing each node; `field(n, key, spec, mut v)` for inputs;
   `window_keys(mut v)` once per draw.
-- Font faces: `ui.FACE_USER + 0..` in this order: sans 400, 500, 600, 700, display 500, 700, 800.
-  `media.blood` registers them, `style.blood` picks one.
+- Font faces: `faces.blood` gives every kind of text on the page (family, weight, line height, letter spacing, equal-width digits)
+  a slot from `ui.FACE_USER`, matches weights as CSS does, and says which slots to register before the next frame.
 - Local changes to `pkg/ui` go in `native/patches/NN-name.patch` (paths relative to `native/`), kept
   tiny and listed in the README. `scripts/sync-pkg` applies them.

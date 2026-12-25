@@ -1,5 +1,5 @@
 // Every supported utility: how a class name becomes a change to the computed values in `Computed`.
-import type { Style } from "@redcell/protocol";
+import type { Style } from "../../protocol/src/index.ts";
 import { parseColor, type Color } from "./color.ts";
 import { rank, type Prop } from "./order.ts";
 import * as T from "./theme.ts";
@@ -24,6 +24,7 @@ export interface Computed {
   shadow?: { b: number; y: number; a: number } | null; shadowColor?: Color;
   fs?: number; textLh?: LineHeight; leading?: LineHeight; fw?: number; ff?: Style["ff"]; ta?: Style["ta"];
   track?: { em: number } | { px: number };
+  fit?: "fill" | "cover" | "contain";
   ellipsis?: boolean; nowrap?: boolean; clamp?: number; upper?: boolean; tabular?: boolean;
   group?: boolean; pointer?: boolean;
   animates?: "all" | "default" | "colors" | "opacity" | "transform" | "shadow" | "none"; ms?: number;
@@ -68,7 +69,7 @@ function spacing(v: string): number | null {
   if (a !== null) return T.length(a);
   if (v === "px") return 1;
   const n = quarter(v);
-  return n === null ? null : n * 4;
+  return n === null ? null : T.round(n * T.spacingUnit);
 }
 
 function alpha(modifier: string): number | null {
@@ -316,10 +317,11 @@ root("tracking", (v) => {
   if (em === undefined && px === null) return "use a name such as tight, or [0.02em]";
   return rule(["letter-spacing"], (c) => { c.track = em !== undefined ? { em: +em } : { px: px! }; });
 }, { suggest: () => T.tracking.keys() });
-for (const [name, w] of T.weights)
-  statics.set(`font-${name}`, w >= 400 ? rule(["font-weight"], (c) => { c.fw = w; }) : "the lightest weight is font-normal");
-for (const f of ["sans", "display"] as const) statics.set(`font-${f}`, rule(["font-family"], (c) => { c.ff = f; }));
-refuse(["font-mono", "font-serif"], "only font-sans and font-display exist");
+root("font", (v) => {
+  if (T.families.has(v)) return rule(["font-family"], (c) => { c.ff = v; });
+  const a = arbitrary(v), w = T.weights.get(v) ?? (a !== null && +a >= 1 && +a <= 1000 ? +a : undefined);
+  return w === undefined ? "use a weight, or a family that theme.css names with --font-*" : rule(["font-weight"], (c) => { c.fw = w; });
+}, { suggest: () => [...T.families.keys(), ...T.weights.keys()] });
 root("line-clamp", (v) => {
   const n = +(arbitrary(v) ?? (isInt(v) ? v : NaN));
   return Number.isInteger(n) && n > 0 ? rule(["display", "overflow"], (c) => { c.display = "clamp"; c.clamp = n; c.ox = "cut"; c.oy = "hidden"; }) : "use line-clamp-1, line-clamp-2, ...";
@@ -340,7 +342,7 @@ fixed({
   "cursor-pointer": rule(["cursor"], (c) => { c.pointer = true; }),
   "cursor-default": rule(["cursor"], (c) => { c.pointer = false; }),
   group: rule([], (c) => { c.group = true; }),
-  "select-none": noop, "object-cover": noop, "outline-none": noop, antialiased: noop,
+  "select-none": noop, "outline-none": noop, antialiased: noop,
   transition: timed("default"), "transition-all": timed("all"), "transition-colors": timed("colors"),
   "transition-opacity": timed("opacity"), "transition-transform": timed("transform"),
   "transition-shadow": timed("shadow"), "transition-none": animates("none"),
@@ -374,7 +376,8 @@ refuseRoot(["translate-x", "scale", "rotate", "-rotate", "-translate-x"], "trans
 refuseRoot(["basis"], "use w-N shrink-0"); refuseRoot(["delay"], "delays are not available");
 refuseRoot(["col-span", "row-span"], "grid items cannot span");
 refuseRoot(["place-items"], "use items-* and justify-*");
-refuseRoot(["object"], "images always cover their box: use object-cover");
+for (const v of ["fill", "cover", "contain"] as const) statics.set(`object-${v}`, rule(["object-fit"], (c) => { c.fit = v; }));
+refuseRoot(["object"], "use object-cover, object-contain or object-fill");
 
 // ---- the documented table ----------------------------------------------------------------------------
 
@@ -416,7 +419,7 @@ export const TABLE: { title: string; rows: [utilities: string, examples: string,
   ] },
   { title: "Text", rows: [
     ["`text-xs` to `text-9xl`, `text-[Npx]`, `text-SIZE/LEADING`", "text-xs text-sm text-base text-lg text-xl text-2xl text-3xl text-4xl text-5xl text-6xl text-7xl text-8xl text-9xl text-[13px] text-[0.8rem] text-sm/6 text-lg/tight text-xl/none text-[11px]/[1.2] text-[15px]/[21px]", "`text-[Npx]` alone assumes the page default line height of 1.5"],
-    ["`leading-*`", "leading-none leading-tight leading-snug leading-normal leading-relaxed leading-loose leading-6 leading-[1.2] leading-[19px]", "a multiple needs a text size in the same class list, else 16px is assumed"],
+    ["`leading-*`", "leading-none leading-tight leading-snug leading-normal leading-relaxed leading-loose leading-6 leading-[1.2] leading-[19px]"],
     ["`tracking-*`", "tracking-tighter tracking-tight tracking-normal tracking-wide tracking-wider tracking-widest tracking-[0.2em] tracking-[-0.03em] tracking-[1px]"],
     ["`font-normal` to `font-black`", "font-normal font-medium font-semibold font-bold font-extrabold font-black"],
     ["`font-sans` `font-display`", "font-sans font-display"],
@@ -431,7 +434,7 @@ export const TABLE: { title: string; rows: [utilities: string, examples: string,
     ["`transition` `transition-*`", "transition transition-all transition-colors transition-opacity transition-transform transition-shadow transition-none", "the host springs every property that can animate, whichever is named"],
     ["`duration-N`", "duration-0 duration-75 duration-300 duration-[250ms] duration-[0.4s]"],
     ["`ease-*`", "ease-linear ease-in ease-out ease-in-out ease-[cubic-bezier(0,0,1,1)]", "accepted, no effect: motion is a spring"],
-    ["`select-none` `object-cover` `flex-nowrap` `outline-none` `antialiased`", "select-none object-cover flex-nowrap outline-none antialiased", "accepted, no effect"],
+    ["`select-none` `flex-nowrap` `outline-none` `antialiased`", "select-none flex-nowrap outline-none antialiased", "accepted, no effect"],
   ] },
   { title: "Variants", rows: [
     ["`hover:` `active:` `focus:` `focus-visible:` `group-hover:`", "hover:bg-paper-2 hover:text-clay hover:border-ink/40 hover:opacity-80 active:bg-clay-2 active:opacity-100 focus:border-sun focus-visible:border-clay focus:bg-white group-hover:opacity-100 group-hover:text-ink", "colors and opacity only; `focus:` and `focus-visible:` are the same state"],

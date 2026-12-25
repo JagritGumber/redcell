@@ -9,7 +9,9 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createEngine, createPlayer, loadLibrary, scanFolder } from "@redcell/audio";
 import { createRoot } from "@redcell/react-blood";
+import { setTheme } from "@redcell/tailwind";
 import fontList from "../../../assets/fonts/fonts.json";
+import theme from "../theme.css" with { type: "text" };
 import App, { type Platform, type Start } from "./App.tsx";
 import { createDemoPlayer } from "./demo-player.ts";
 
@@ -20,9 +22,10 @@ const { KILN_SILENT, KILN_START, KILN_PLAY, KILN_SIZE, KILN_NULL } = process.env
 const folder = process.argv[2];
 const [w = 1240, h = 800] = KILN_SIZE?.split("x").map(Number) ?? [];
 
+setTheme("theme.css", theme);
 const root = createRoot({
   title: "Kiln", w, h, minW: 960, minH: 640, bg: 0xf4ebddff,
-  fonts: fontList.map((f) => ({ face: f.face as "sans" | "display", path: resolve(assets, f.path), weight: f.weight })),
+  fonts: fontList.map((f) => ({ face: f.face, path: resolve(assets, f.path), weight: f.weight })),
 });
 
 let size = { w, h };

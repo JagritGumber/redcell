@@ -41,6 +41,9 @@ export function sourceStack(err: Error): string[] {
   return out;
 }
 
+/** The first source place in a stack: `src/Row.tsx:12:5`. */
+export const placeIn = (err: Error) => /\(?([^\s()]+:\d+:\d+)\)?$/.exec(sourceStack(err)[0] ?? "")?.[1];
+
 function excerpt(text: string, column: number) {
   const pad = text.length - text.trimStart().length;
   return `    ${text.trim()}\n    ${" ".repeat(Math.max(0, column - 1 - pad))}^`;

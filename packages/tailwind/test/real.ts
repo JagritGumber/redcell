@@ -9,7 +9,7 @@ interface Sheet { rules: { cls: string; state: string; decls: Decl[] }[]; vars: 
 
 export async function compileReal(classes: Iterable<string>): Promise<Sheet> {
   const pkg = `${import.meta.dir}/../node_modules/tailwindcss`;
-  const tokens = readFileSync(`${import.meta.dir}/../theme.css`, "utf8");
+  const tokens = readFileSync(`${import.meta.dir}/../../../apps/player/theme.css`, "utf8");
   const compiler = await compile(`@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities);\n${tokens}`, {
     base: pkg,
     loadStylesheet: async (id: string) => ({ path: id, base: pkg, content: readFileSync(id.replace("tailwindcss", pkg), "utf8") }),
@@ -88,8 +88,8 @@ function measure(value: string): { px?: number; pct?: number; n?: number } {
   return { [unit]: r4(Math.min(9999, Number(new Function(`return ${sum}`)()))) };
 }
 
-/** amber-400 and amber-500 lie outside sRGB. Bun.color reduces their chroma; browsers clip channels. */
-const CLIPPED: Record<number, number> = { 0xfcbb00: 0xffb900, 0xf99c00: 0xfe9a00 };
+/** Two ambers and two yellows lie outside sRGB. Bun.color reduces their chroma; browsers clip channels. */
+const CLIPPED: Record<number, number> = { 0xfcbb00: 0xffb900, 0xf99c00: 0xfe9a00, 0xfac800: 0xfdc700, 0xedb200: 0xf0b100 };
 
 function color(value: string): { rgb: number; a: number } {
   const mix = /^color-mix\(in oklab, (.+) ([\d.]+)%, transparent\)$/.exec(value);
@@ -109,11 +109,22 @@ const packed = (c: { rgb: number; a: number }) => c.rgb.toString(16).padStart(6,
 export type Facts = Record<string, unknown>;
 const EDGES = { "": ["top", "right", "bottom", "left"], "-inline": ["left", "right"], "-block": ["top", "bottom"], "-inline-start": ["left"], "-inline-end": ["right"] } as const;
 
+type Rule = Sheet["rules"][number];
+const indexes = new WeakMap<Sheet, Map<string, [at: number, rule: Rule][]>>();
+/** The rules for these classes, in the order of the stylesheet. */
+function rulesOf(sheet: Sheet, has: Set<string>): Rule[] {
+  let index = indexes.get(sheet);
+  if (!index) {
+    indexes.set(sheet, (index = new Map()));
+    sheet.rules.forEach((r, i) => { const l = index!.get(r.cls); if (l) l.push([i, r]); else index!.set(r.cls, [[i, r]]); });
+  }
+  return [...has].flatMap((c) => index.get(c) ?? []).sort((a, b) => a[0] - b[0]).map(([, r]) => r);
+}
+
 export function realFacts(sheet: Sheet, list: string): Facts {
   const has = new Set(list.split(/\s+/));
   const states: Record<string, Map<string, string>> = {};
-  for (const rule of sheet.rules) {
-    if (!has.has(rule.cls)) continue;
+  for (const rule of rulesOf(sheet, has)) {
     const css = (states[rule.state] ??= new Map());
     for (const [prop, value] of rule.decls) {
       const box = /^(padding|margin|inset)(|-inline|-block|-inline-start|-inline-end)$/.exec(prop);
@@ -148,7 +159,7 @@ export function realFacts(sheet: Sheet, list: string): Facts {
   if (pos === "absolute") for (const e of EDGES[""]) f[e] = px(e)?.px;
   const z = px("z-index"); f.z = z?.n;
   // truncate and line-clamp carry their own overflow; `ov` stands for overflow-hidden alone.
-  const lastOverflow = sheet.rules.filter((r) => has.has(r.cls) && r.state === "" && r.decls.some(([p]) => p === "overflow")).at(-1);
+  const lastOverflow = rulesOf(sheet, has).filter((r) => r.state === "" && r.decls.some(([p]) => p === "overflow")).at(-1);
   f.hidden = lastOverflow?.cls === "overflow-hidden"; f.scroll = get("overflow-y") === "auto";
   const bg = paint("background-color"); f.bg = bg?.endsWith("/0") ? undefined : bg;
   const color_ = paint("color"); f.fg = color_;
@@ -169,14 +180,15 @@ export function realFacts(sheet: Sheet, list: string): Facts {
     else if (shadow !== "0 0 #0000") throw new Error(`cannot read shadow ${shadow}`);
   }
   const fs = px("font-size")?.px; f.fs = fs;
-  const lh = px("line-height"); f.lh = lh ? lh.px ?? r3(evalNumber(get("line-height")!) * (fs ?? 16)) : fs !== undefined ? r3(fs * 1.5) : undefined;
+  const lh = px("line-height"); f.lh = lh && (lh.px ?? `x${r3(evalNumber(get("line-height")!))}`);
+  f.fit = get("object-fit") === "fill" ? undefined : get("object-fit");
   f.fw = px("font-weight")?.n;
   const ff = css.get("font-family"); f.ff = ff && /--font-(\w+)/.exec(ff)![1];
   f.ta = get("text-align");
   f.trunc = get("white-space") === "nowrap";
   f.clamp = display === "-webkit-box" ? +get("-webkit-line-clamp")! : undefined;
   f.tab = get("font-variant-numeric")?.includes("tabular-nums") ?? false;
-  const ls = get("letter-spacing"); f.ls = /\dem$/.test(ls ?? "") ? +ls!.slice(0, -2) : ls && r3(measure(ls).px! / (fs ?? 16));
+  const ls = get("letter-spacing"); f.ls = /\dem$/.test(ls ?? "") ? +ls!.slice(0, -2) : ls && `${measure(ls).px ?? 0}px`;
   f.up = get("text-transform") === "uppercase"; f.pointer = get("cursor") === "pointer";
   const time = get("transition-duration"); f.tr = get("transition-property") === "none" || !time ? 0 : parseFloat(time) * (time.endsWith("ms") ? 1 : 1000);
   for (const s of ["ghover", "hover", "focus", "active"]) {
@@ -206,8 +218,8 @@ export function styleFacts(s: Style): Facts {
     pos: s.abs ? "absolute" : s.rel ? "relative" : undefined, top: s.t, right: s.r_, bottom: s.b, left: s.l, z: s.z,
     hidden: s.ov === "hidden", scroll: s.sy === 1, bg: hex(s.bg), fg: hex(s.fg), bw: s.bw ?? 0, bc: hex(s.bc), r: s.r ?? 0, op: s.op ?? 1,
     grad: s.grad && `to ${{ r: "right", b: "bottom" }[s.grad.dir]} ${hex(s.grad.from)} ${hex(s.grad.to)}`,
-    shadow: s.sh && `${s.sh.y} ${s.sh.b} ${r3(s.sh.a)}`, fs: s.fs, lh: s.lh && r3(s.lh), fw: s.fw, ff: s.ff, ta: s.ta,
-    trunc: s.trunc === 1, clamp: s.clamp, tab: s.tab === 1, ls: s.ls === undefined ? undefined : r3(s.ls), up: s.up === 1, pointer: s.cur === "pointer", tr: s.tr ?? 0,
+    shadow: s.sh && `${s.sh.y} ${s.sh.b} ${r3(s.sh.a)}`, fs: s.fs, lh: s.lh ?? (s.lr && `x${r3(s.lr)}`), fit: s.fit, fw: s.fw, ff: s.ff, ta: s.ta,
+    trunc: s.trunc === 1, clamp: s.clamp, tab: s.tab === 1, ls: s.lsp !== undefined ? `${s.lsp}px` : s.ls === undefined ? undefined : r3(s.ls), up: s.up === 1, pointer: s.cur === "pointer", tr: s.tr ?? 0,
     start: s.start && [s.start.op, s.start.y].join(),
   };
   if (s.d) { f.gaps = [s.gx ?? s.gap ?? 0, s.gy ?? s.gap ?? 0].join(); f.ai = s.ai; f.jc = s.jc; }

@@ -22,12 +22,12 @@ test "style: every documented key" {
 }
 
 test "style: paint, text, state and motion" {
-    let s = spec_of(r#"{"bg":4294967295,"fg":255,"grad":{"from":1,"to":2,"dir":"b"},"bw":1,"bc":3,"r":9999,"op":0.5,"sh":{"b":10,"y":-2,"a":0.25},"fs":14,"lh":20,"fw":600,"ff":"display","ta":"right","trunc":1,"clamp":2,"tab":1,"ls":-0.02,"up":1,"hover":{"bg":9,"op":0.75},"active":{"fg":8},"focus":{"bc":7},"ghover":{},"group":1,"cur":"pointer","tr":150,"start":{"op":0,"y":8}}"#)?
+    let s = spec_of(r#"{"bg":4294967295,"fg":255,"grad":{"from":1,"to":2,"dir":"b"},"bw":1,"bc":3,"r":9999,"op":0.5,"sh":{"b":10,"y":-2,"a":0.25},"fs":14,"lh":20,"lr":1.25,"lsp":-1,"fw":600,"ff":"display","ta":"right","trunc":1,"clamp":2,"tab":1,"ls":-0.02,"up":1,"hover":{"bg":9,"op":0.75},"active":{"fg":8},"focus":{"bc":7},"ghover":{},"group":1,"cur":"pointer","tr":150,"start":{"op":0,"y":8}}"#)?
     assert s.bg == .Some(0xFFFF_FFFF) && s.fg == .Some(255) && s.bc == .Some(3)
     assert s.grad_from == .Some(1) && s.grad_to == 2 && s.grad_down
     assert s.bw == 1.0 && s.r == 9999.0 && s.op == 0.5
     assert s.sh_b == 10.0 && s.sh_y == -2.0 && s.sh_a == 0.25
-    assert s.fs == .Some(14.0) && s.lh == .Some(20.0) && s.fw == .Some(600) && s.display == .Some(true)
+    assert s.fs == .Some(14.0) && s.lh == .Some(20.0) && s.fw == .Some(600) && s.ff == .Some(family_id(b"display")) && s.lr == .Some(1.25) && s.lsp == .Some(-1.0)
     assert s.ta is .Some(.Right)
     assert s.trunc && s.clamp == 2 && s.tab == .Some(true) && s.ls == .Some(-0.02) && s.up == .Some(true)
     assert s.hover == .Some(StatePaint { bg: .Some(9), op: .Some(0.75) })
@@ -52,11 +52,11 @@ test "style: bad values fail instead of trapping" {
 }
 
 test "hello: all fields, defaults, and other lines" {
-    let h = hello_of(r#"{"hello":{"title":"A \"b\" \u00e9 🎵","w":800,"h":600,"minW":300,"minH":200,"bg":255,"fonts":[{"face":"sans","path":"/a b.ttf","weight":400},{"face":"display","path":"/c.ttf","weight":800}]}}"#)?
+    let h = hello_of(r#"{"hello":{"title":"A \"b\" \u00e9 🎵","w":800,"h":600,"minW":300,"minH":200,"bg":255,"fonts":[{"face":"sans","path":"/a b.ttf","weight":400},{"face":"display","path":"/c.ttf","weight":300,"to":800}]}}"#)?
     let .Some(x) = h else { assert false; return }
     assert x.title == "A \"b\" é 🎵"
     assert x.w == 800.0 && x.h == 600.0 && x.min_w == 300.0 && x.min_h == 200.0 && x.bg == .Some(255)
-    assert x.fonts.len() == 2 && !x.fonts[0].display && x.fonts[1].display && x.fonts[1].weight == 800
+    assert x.fonts.len() == 2 && x.fonts[0].family == family_id(b"sans") && x.fonts[0].to == 400 && x.fonts[1].family == family_id(b"display") && x.fonts[1].weight == 300 && x.fonts[1].to == 800
     assert x.fonts[0].path == "/a b.ttf"
     let .Some(d) = hello_of(r#"{"hello":{}}"#)? else { assert false; return }
     assert d.w == 1200.0 && d.h == 760.0

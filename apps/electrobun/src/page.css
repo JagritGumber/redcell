@@ -1,5 +1,5 @@
 @import "tailwindcss" source(none);
-@import "../../../packages/tailwind/theme.css";
+@import "../../player/theme.css";
 @source "../../player/src";
 
 @layer base {

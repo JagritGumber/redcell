@@ -1,9 +1,6 @@
 /// `Spec` plus inherited text state to `ui.Style`, `ui.Font` and `ui.Color`. Owned by the host draw agent.
 namespace host
 
-/// Line height of both bundled families (hhea ascent + descent) as a multiple of the font size.
-pub const LINE: f32 = 1.2
-
 /// What a node passes down: CSS inherited text properties, the colour it is painted on, and the
 /// hover state of the nearest `group`.
 @derive(Copy)
@@ -12,10 +9,15 @@ pub struct Ink {
     /// Text colour while the nearest control is pressed.
     pub press_fg: Option<u32> = .None
     pub fs: f32 = 16.0
-    /// `.None` is Tailwind's default of 1.5 times the font size.
+    /// Line height in points, or else as a multiple of the size.
     pub lh: Option<f32> = .None
+    pub lr: f32 = 1.5
     pub fw: u32 = 400
-    pub display: bool = false
+    /// A `family_id`; 0 is the sans family.
+    pub family: u32 = 0
+    /// Letter spacing in points. Tabular digits.
+    pub ls: f32 = 0.0
+    pub tab: bool = false
     pub ta: ui.TextAlign = .Left
     pub up: bool = false
     /// The opaque colour underneath, when it is certain. See `paint`.
@@ -26,31 +28,27 @@ pub struct Ink {
 }
 
 @budget(max_heap_allocs: 0)
-pub fn Ink.line(k: Ink) -> f32 { k.lh ?? k.fs * 1.5 }
+pub fn Ink.line(k: Ink) -> f32 { k.lh ?? k.fs * k.lr }
 
 @budget(max_heap_allocs: 0)
 pub fn Ink.inherit(k: Ink, s: Spec) -> Ink {
     let out = k
     if s.fg is .Some(c) { out.fg = c; out.press_fg = .None }
     if s.fs is .Some(x) { out.fs = x }
+    if s.lr is .Some(x) { out.lr = x; out.lh = .None }
     if s.lh is .Some(x) { out.lh = .Some(x) }
     if s.fw is .Some(x) { out.fw = x }
-    if s.display is .Some(x) { out.display = x }
+    if s.ff is .Some(x) { out.family = x }
+    if s.ls is .Some(x) { out.ls = x * out.fs }
+    if s.lsp is .Some(x) { out.ls = x }
+    if s.tab is .Some(x) { out.tab = x }
     if s.ta is .Some(x) { out.ta = x }
     if s.up is .Some(x) { out.up = x }
     out
 }
 
-/// The registered face, in the order the contract fixes.
 @budget(max_heap_allocs: 0)
-pub fn Ink.face(k: Ink) -> u8 {
-    let at: u8 = if k.display { if k.fw <= 500 { 4 } else if k.fw <= 700 { 5 } else { 6 } }
-        else { if k.fw <= 400 { 0 } else if k.fw <= 500 { 1 } else if k.fw <= 600 { 2 } else { 3 } }
-    ui.FACE_USER + at
-}
-
-@budget(max_heap_allocs: 0)
-pub fn Ink.font(k: Ink) -> ui.Font { ui.Font.aligned(k.fs, k.face(), k.ta) }
+pub fn Ink.font(k: Ink, faces: Faces) -> ui.Font { ui.Font.aligned(k.fs, faces.slot(k), k.ta) }
 
 @budget(max_heap_allocs: 0)
 priv fn channel(c: u32, shift: u32) -> f32 { ((c >> shift) & 255u32).to_f32() / 255.0 }
@@ -128,7 +126,6 @@ pub fn dress(s: Spec, now: StatePaint, mut k: Ink) -> ui.Style {
         transition: spring_of(s)
         animate: s.tr_ms > 0.0
         pad: ui.Insets.zero()
-        font: k.font()
     }
     if s.r >= 9999.0 { out.corners = .Capsule } else { out.radius = s.r }
     if now.bg is .Some(c) {

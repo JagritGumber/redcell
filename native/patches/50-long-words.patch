@@ -1,0 +1,44 @@
+diff --color -ru a/pkg/ui/host/text.blood b/pkg/ui/host/text.blood
+--- a/pkg/ui/host/text.blood	2026-12-26 03:17:37.845563686 +0530
++++ b/pkg/ui/host/text.blood	2026-12-26 03:17:37.673564040 +0530
+@@ -628,6 +628,17 @@
+     .Some(line)
+ }
+ 
++/// Whether a byte from 0xE3 on is there: U+3000 and above, where the scripts without spaces are.
++@budget(max_heap_allocs: 0)
++priv fn has_ideograph(bytes: [u8], lo: u64, hi: u64) -> bool {
++    let i = lo
++    while i < hi {
++        if bytes[i] >= 0xE3u8 { return true }
++        i += 1u64
++    }
++    false
++}
++
+ @budget(max_heap_allocs: 0)
+ priv fn wrap_cursor_next(
+     mut c: WrapCursor,
+@@ -660,7 +671,8 @@
+                     c.has_word = false
+                     continue
+                 }
+-                if !(c.lim > 0.0) || c.word_w <= c.lim {
++                // redcell: as in CSS, a word wider than the box runs over its edge. Only ideographs part anywhere.
++                if !(c.lim > 0.0) || c.word_w <= c.lim || !has_ideograph(bytes, c.word_lo, c.word_hi) {
+                     c.cur_w = c.word_w
+                     c.line_hi = c.word_hi
+                     c.has_word = false
+diff --color -ru a/pkg/ui/linux/text_linux.c b/pkg/ui/linux/text_linux.c
+--- a/pkg/ui/linux/text_linux.c	2026-12-26 03:17:37.846563684 +0530
++++ b/pkg/ui/linux/text_linux.c	2026-12-26 03:17:37.680564026 +0530
+@@ -761,7 +761,8 @@
+                 if (w + a > box_w && i > start) {
+                     // HostText.wrap consumes the first space if none in this run fit.
+                     if (space && brk != i - 1u) brk = i;
+-                    break;
++                    // redcell: a word wider than the box runs over its edge, see has_ideograph.
++                    if (space || brk != UINT32_MAX || s[p0 + shaped[i].cluster] >= 0xE3u) break;
+                 }
+                 if (space) brk = i;
+                 w += a;

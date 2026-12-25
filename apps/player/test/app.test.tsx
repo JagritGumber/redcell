@@ -4,8 +4,10 @@ import { loadLibrary } from "@redcell/audio";
 import { createRoot, flushSync } from "@redcell/react-blood";
 import { FakeHost } from "@redcell/react-blood/fake-host";
 import App, { type Start } from "../src/App.tsx";
+import { setTheme } from "@redcell/tailwind";
 import { createDemoPlayer, type DemoOptions } from "../src/demo-player.ts";
 
+setTheme("theme.css", await Bun.file(resolve(import.meta.dir, "../theme.css")).text());
 const library = await loadLibrary(resolve(import.meta.dir, "../../../assets/library.json"));
 const [first, second] = library.albums as [typeof library.albums[0], typeof library.albums[0]];
 let close: (() => void) | undefined;

@@ -20,6 +20,10 @@ pub struct Asks {
     /// The node to focus once it is drawn.
     pub focus: Option<u32> = .None
     pub quit: bool = false
+    /// Report the box of every node once this commit is shown.
+    pub boxes: bool = false
+    /// Fonts that replace those of `hello`.
+    pub fonts: Option<Vec<FontReg>> = .None
     /// Sequence number of the newest applied commit not yet drawn.
     pub seq: Option<u64> = .None
 }
@@ -214,6 +218,13 @@ priv fn apply_op(mut t: Tree, mut asks: Asks, op: std.json.Cursor) fails { std.j
         let id = new_id(arg(mut c)?)?
         let _ = slot(t, id)?
         asks.focus = .Some(id)
+    } else if std.json.key_eq(name, "fonts") {
+        let list = arg(mut c)?
+        let fonts: Vec<FontReg> = []
+        while list.next_elem()? is .Some(e) { fonts.push(read_font(e)?) }
+        asks.fonts = .Some(move fonts)
+    } else if std.json.key_eq(name, "boxes") {
+        asks.boxes = true
     } else if std.json.key_eq(name, "quit") {
         asks.quit = true
     } else {

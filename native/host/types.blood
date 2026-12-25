@@ -10,6 +10,9 @@ namespace host
 /// `t r b l` in points.
 @derive(Copy, Eq, Show) pub struct Edges { pub t: f32 = 0.0, pub r: f32 = 0.0, pub b: f32 = 0.0, pub l: f32 = 0.0 }
 
+/// `object-fit` of a picture.
+@derive(Copy, Eq, Show) pub enum Fit { Fill, Cover, Contain }
+
 /// Paint overrides for hover, active, focus and group-hover. Colors are 0xRRGGBBAA.
 @derive(Copy, Eq, Show)
 pub struct StatePaint {
@@ -50,6 +53,7 @@ pub struct Spec {
     pub b: Option<f32> = .None
     pub l: Option<f32> = .None
     pub z: i64 = 0
+    pub fit: Fit = .Fill
     pub clip: bool = false
     pub scroll_y: bool = false
     pub bg: Option<u32> = .None
@@ -66,14 +70,18 @@ pub struct Spec {
     pub sh_a: f32 = 0.0
     pub fs: Option<f32> = .None
     pub lh: Option<f32> = .None
+    /// Line height as a multiple of the size.
+    pub lr: Option<f32> = .None
     pub fw: Option<u32> = .None
-    /// `.Some(true)` is the display family, `.Some(false)` the sans family.
-    pub display: Option<bool> = .None
+    /// The `family_id` of a family from `hello`.
+    pub ff: Option<u32> = .None
     pub ta: Option<ui.TextAlign> = .None
     pub trunc: bool = false
     pub clamp: u32 = 0
     pub tab: Option<bool> = .None
+    /// Letter spacing in em, and in points.
     pub ls: Option<f32> = .None
+    pub lsp: Option<f32> = .None
     pub up: Option<bool> = .None
     pub hover: Option<StatePaint> = .None
     pub active: Option<StatePaint> = .None
@@ -115,6 +123,8 @@ pub struct Node {
     /// Names the thing this node shows. See "Motion" in README.md.
     pub k: str = ""
     pub dis: bool = false
+    /// Sits in a line with its neighbours when the parent is a plain block.
+    pub inline: bool = false
     pub wp: Option<f32> = .None
     pub hp: Option<f32> = .None
 }

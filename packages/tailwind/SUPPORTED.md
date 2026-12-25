@@ -54,7 +54,7 @@ warning that names the class. Values and conflicts are tested against tailwindcs
 | Classes | Notes |
 |---|---|
 | `text-xs` to `text-9xl`, `text-[Npx]`, `text-SIZE/LEADING` | `text-[Npx]` alone assumes the page default line height of 1.5 |
-| `leading-*` | a multiple needs a text size in the same class list, else 16px is assumed |
+| `leading-*` |  |
 | `tracking-*` |  |
 | `font-normal` to `font-black` |  |
 | `font-sans` `font-display` |  |
@@ -72,7 +72,7 @@ warning that names the class. Values and conflicts are tested against tailwindcs
 | `transition` `transition-*` | the host springs every property that can animate, whichever is named |
 | `duration-N` |  |
 | `ease-*` | accepted, no effect: motion is a spring |
-| `select-none` `object-cover` `flex-nowrap` `outline-none` `antialiased` | accepted, no effect |
+| `select-none` `flex-nowrap` `outline-none` `antialiased` | accepted, no effect |
 
 ## Variants
 
@@ -85,8 +85,8 @@ warning that names the class. Values and conflicts are tested against tailwindcs
 
 - Spacing and sizes: steps of 0.25 (1 = 4px), `px`, `[Npx]`, `[Nrem]`. `w`, `h` and `size` also take
   `full`, fractions and `[N%]`. `w`, `min-w` and `max-w` take `3xs` to `7xl`.
-- Design tokens (`theme.css`): `paper`, `paper-2`, `paper-3`, `ink`, `ink-2`, `ink-3`, `clay`, `clay-2`, `sun`, `oxblood`, `ember`, `cream`.
-- Tailwind colors: `neutral`, `stone`, `amber`, `orange`, `red` (50 to 950), `black`, `white`, `transparent`.
+- All default Tailwind colors, and what `@theme` in the app's CSS adds: colors, spacing, radii, text sizes,
+  line heights, letter spacing, font weights, containers, shadows and font families.
 - Arbitrary colors: `[#rgb]`, `[#rrggbb]`, `[#rrggbbaa]`, `[oklch(L_C_H)]`. Any color takes `/N` or `/[0.35]`.
 
 ## Conflicts

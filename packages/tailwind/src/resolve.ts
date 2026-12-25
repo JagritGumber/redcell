@@ -1,8 +1,8 @@
-import type { Style, StatePaint } from "@redcell/protocol";
+import type { Style, StatePaint } from "../../protocol/src/index.ts";
 import { pack, type Color } from "./color.ts";
 import { compareRules } from "./order.ts";
-import { round } from "./theme.ts";
-import { roots, statics, type Computed, type LineHeight, type Rule } from "./utilities.ts";
+import { onTheme, round } from "./theme.ts";
+import { roots, statics, type Computed, type Rule } from "./utilities.ts";
 
 export interface Resolved { style: Style; warnings: string[] }
 
@@ -24,6 +24,7 @@ const cached = <V>(cache: Map<string, V>, key: string, make: () => V): V => {
   return v;
 };
 const lists = new Map<string, Resolved>(), tokens = new Map<string, Parsed>();
+onTheme(() => { lists.clear(); tokens.clear(); });
 
 /**
  * Turns a class list into the host's `Style`. Conflicts follow Tailwind's stylesheet order, not the
@@ -209,6 +210,7 @@ function lower(c: Computed, warnings: string[]): Style {
   } else if (t ?? r ?? b ?? l) warnings.push("inset-*, top-*, right-*, bottom-* and left-* only work together with absolute.");
   if (c.z !== undefined) s.z = c.z;
 
+  if (c.fit && c.fit !== "fill") s.fit = c.fit;
   if (c.ox === "hidden") s.ov = "hidden";
   if (c.oy === "auto") s.sy = 1;
 
@@ -227,8 +229,9 @@ function lower(c: Computed, warnings: string[]): Style {
   }
 
   if (c.fs !== undefined) s.fs = c.fs;
-  const lh = c.leading ?? c.textLh ?? (c.fs !== undefined ? { times: 1.5 } : undefined);
-  if (lh) s.lh = lineHeight(lh, c, warnings);
+  // A multiple stays one on the wire, because CSS inherits it as one.
+  const lh = c.leading ?? c.textLh;
+  if (lh) "px" in lh ? (s.lh = lh.px) : (s.lr = round(lh.times));
   if (c.fw) s.fw = c.fw;
   if (c.ff) s.ff = c.ff;
   if (c.ta) s.ta = c.ta;
@@ -239,7 +242,7 @@ function lower(c: Computed, warnings: string[]): Style {
     else warnings.push("line-clamp-* has no effect together with block, flex, grid or hidden on the same element.");
   }
   if (c.tabular) s.tab = 1;
-  if (c.track) s.ls = "em" in c.track ? c.track.em : round(c.track.px / (c.fs ?? 16));
+  if (c.track) "em" in c.track ? (s.ls = c.track.em) : (s.lsp = c.track.px);
   if (c.upper) s.up = 1;
   if (c.group) s.group = 1;
   if (c.pointer) s.cur = "pointer";
@@ -262,8 +265,3 @@ function gradient(from: Color | undefined, to: Color | undefined, dir: "r" | "b"
   return { from: pack(a), to: pack(b), dir };
 }
 
-function lineHeight(lh: LineHeight, c: Computed, warnings: string[]): number {
-  if ("px" in lh) return lh.px;
-  if (c.fs === undefined) warnings.push("leading-* as a multiple needs a text size in the same class list; 16px is assumed.");
-  return round(lh.times * (c.fs ?? 16));
-}

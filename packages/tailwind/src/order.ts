@@ -9,7 +9,7 @@ const ORDER = [
   "flex", "flex-shrink", "flex-grow", "translate", "cursor", "grid-template-columns",
   "flex-direction", "align-items", "justify-content", "gap", "column-gap", "row-gap", "align-self",
   "overflow", "overflow-x", "overflow-y", "border-radius", "border-width", "border-color",
-  "background-color", "background-image", "gradient-position", "gradient-from", "gradient-to",
+  "background-color", "background-image", "gradient-position", "gradient-from", "gradient-to", "object-fit",
   "padding", "padding-inline", "padding-block", "padding-inline-start", "padding-inline-end",
   "padding-top", "padding-right", "padding-bottom", "padding-left",
   "text-align", "font-family", "font-size", "line-height", "font-weight", "letter-spacing",

@@ -30,7 +30,7 @@ const config = {
 
   getRootHostContext: () => HTML,
   getChildHostContext: (ctx: HostContext, type: string) => (type === "svg" ? SVG : type === "foreignObject" ? HTML : ctx),
-  createInstance: (type: string, props: AnyProps, root: Container, ctx: HostContext) => root.create(type, props, ctx.svg),
+  createInstance: (type: string, props: AnyProps, root: Container, ctx: HostContext, fiber: unknown) => root.create(type, props, ctx.svg, fiber),
   createTextInstance: (text: string, root: Container) => root.createText(text),
   shouldSetTextContent: () => false,
   finalizeInitialChildren: () => false,
@@ -47,7 +47,7 @@ const config = {
   removeChild: (parent: Instance, child: Instance) => parent.root.remove(parent, child),
   removeChildFromContainer: (root: Container, child: Instance) => root.remove(root, child),
   clearContainer: (root: Container) => root.clear(),
-  commitUpdate: (inst: Instance, _type: string, _old: AnyProps, props: AnyProps) => inst.root.update(inst, props),
+  commitUpdate: (inst: Instance, _type: string, _old: AnyProps, props: AnyProps, fiber: unknown) => inst.root.update(inst, props, fiber),
   commitTextUpdate: (inst: Instance, _old: string, text: string) => inst.root.setText(inst, text),
   resetTextContent: noop,
   commitMount: noop,

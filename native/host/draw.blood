@@ -125,6 +125,13 @@ priv fn flow_child(t: Tree, m: Media, n: Node, s: Spec, at: Place, inked: Ink, m
         } else if no_w && s.h is .Some(x) && hp is .None && !(layer && w is .Fill) { w = points(x) }
     }
 
+    // A box is never smaller than its own padding and border.
+    let edge = s.p ?? Edges {}
+    let least_w = edge.l + edge.r + 2.0 * s.bw
+    let least_h = edge.t + edge.b + 2.0 * s.bw
+    if w is .Fixed(x) && x >= 0.0 && x < least_w { w = points(least_w) }
+    if h is .Fixed(x) && x >= 0.0 && x < least_h { h = points(least_h) }
+
     let own = !(s.self_ is .Unset) && !(at.dir is .Block) && s.self_ != at.ai && !stretch
     let placed = own || inline_button && !stretch || at.dir is .Grid && !stretch
     let margins = m4.t != 0.0 || m4.r != 0.0 || m4.b != 0.0 || m4.l != 0.0
@@ -245,7 +252,7 @@ priv fn node_box(t: Tree, m: Media, n: Node, s: Spec, click: u32, inked: Ink, w:
     }
     if s.abs && s.z >= 30 { st.overlay = true }
     if n.tag is .Input {
-        input_box(n, s, ink, st, w, h, mut v)
+        input_box(n, s, m.faces, ink, st, w, h, mut v)
         return
     }
     let takes = if n.dis { 0u32 } else if (n.on & ON_CLICK) != 0 { n.id } else { click }
@@ -293,11 +300,11 @@ priv fn picture(m: Media, n: Node, s: Spec, fg: u32, st: ui.Style, w: ui.Sizing,
     v.end(move g)
 }
 
-priv fn input_box(n: Node, s: Spec, ink: Ink, st: ui.Style, w: ui.Sizing, h: ui.Sizing, mut v: ui.View<Msg>) {
+priv fn input_box(n: Node, s: Spec, faces: Faces, ink: Ink, st: ui.Style, w: ui.Sizing, h: ui.Sizing, mut v: ui.View<Msg>) {
     let p = s.p ?? Edges {}
     let line = ink.line()
     // The text sits in the middle of a taller field, where `ui` would take it for wrapped text.
-    let spare = if h is .Fixed(x) { (x - line) * 0.5 } else { 0.0 }
+    let spare = if h is .Fixed(x) { (x - std.num.min(line, ink.fs * 2.0)) * 0.5 } else { 0.0 }
     let own = ui.Style {
         color: .Some(css_color(ink.fg, ink.under))
         pad: ltrb(p.l + s.bw, std.num.max(p.t + s.bw, spare), p.r + s.bw, std.num.max(p.b + s.bw, spare))
@@ -306,7 +313,7 @@ priv fn input_box(n: Node, s: Spec, ink: Ink, st: ui.Style, w: ui.Sizing, h: ui.
     let g = v.open_stack("", box_of(s, w, h, ui.StyleId.none()))
     set_id(mut v, n.id)
     let tall: ui.Sizing = if h is .Hug { points(line + p.t + p.b + 2.0 * s.bw) } else { .Fill }
-    field(n, "f", ui.FieldSpec { w: .Fill, h: tall, font: .Some(ink.font()), style: v.style(own) }, faded(ink.fg, ink.under), mut v)
+    field(n, "f", ui.FieldSpec { w: .Fill, h: tall, font: .Some(ink.font(faces)), style: v.style(own) }, faded(ink.fg, ink.under), mut v)
     v.end(move g)
 }
 
@@ -315,7 +322,9 @@ priv fn input_box(n: Node, s: Spec, ink: Ink, st: ui.Style, w: ui.Sizing, h: ui.
 priv struct Brood {
     flow: u64 = 0
     layers: u64 = 0
+    /// Text leaves, and inline elements.
     texts: u64 = 0
+    inline: u64 = 0
     grower: bool = false
     /// A child enters or glides, so this box must not snap its children into place.
     moves: bool = false
@@ -333,7 +342,11 @@ priv fn survey(t: Tree, n: Node) -> Brood {
             if k.text.len() > 0 { out.flow += 1; out.texts += 1 }
             continue
         }
-        let .Some(s) = t.styles.get_view(k.style) else { out.flow += 1; continue }
+        let .Some(s) = t.styles.get_view(k.style) else {
+            out.flow += 1
+            if k.inline || k.tag is .Button | .Input { out.inline += 1 }
+            continue
+        }
         if s.hide { continue }
         if enters(s) || glides(k, s) { out.moves = true }
         if s.abs {
@@ -342,6 +355,7 @@ priv fn survey(t: Tree, n: Node) -> Brood {
             continue
         }
         out.flow += 1
+        if k.inline || k.tag is .Button | .Input && s.d is .Block { out.inline += 1 }
         if s.grow { out.grower = true }
         if s.rel || s.z != 0 {
             let top = out.flow_z ?? s.z
@@ -438,10 +452,10 @@ priv fn layer_kids(t: Tree, m: Media, n: Node, s: Spec, brood: Brood, ink: Ink, 
     any
 }
 
-/// A block that mixes text with elements is a line of text: its children sit side by side.
+/// A block that holds only text and inline elements is a line of text: its children sit side by side.
 @budget(max_heap_allocs: 0)
 priv fn flow_dir(s: Spec, b: Brood) -> Dir {
-    if s.d is .Block && b.texts > 0 && b.texts < b.flow { .Row } else { s.d }
+    if s.d is .Block && b.inline > 0 && b.flow > 1 && b.texts + b.inline == b.flow { .Row } else { s.d }
 }
 
 /// Opens the container that lays out the children in the flow.
@@ -501,13 +515,13 @@ priv fn flow_kids(t: Tree, m: Media, n: Node, s: Spec, brood: Brood, ink: Ink, c
         let last = i + 1
         while last < count && t.nodes.get_view(n.kids[last]) is .Some(next) && next.tag is .Text { last += 1 }
         if last == i + 1 {
-            if k.text.len() > 0 { text_item(k.id, k.text, s, dir, ai, below, ink, mut v) }
+            if k.text.len() > 0 { text_item(k.id, k.text, s, dir, ai, below, m.faces, ink, mut v) }
         } else {
             let joined = ""
             for j in i..last {
                 if t.nodes.get_view(n.kids[j]) is .Some(part) { joined.push(part.text) }
             }
-            if joined.len() > 0 { text_item(k.id, joined, s, dir, ai, below, ink, mut v) }
+            if joined.len() > 0 { text_item(k.id, joined, s, dir, ai, below, m.faces, ink, mut v) }
         }
         i = last
     }
@@ -522,44 +536,39 @@ priv fn one_word(x: str) -> bool {
     true
 }
 
-/// A run of text as an item of a `dir` container whose spec is `s`.
-priv fn text_item(id: u32, plain: str, s: Spec, dir: Dir, ai: Cross, below: f32, ink: Ink, mut v: ui.View<Msg>) {
+/// A run of text as an item of a `dir` container whose spec is `s`. Its face has the line height of `ink`,
+/// see `Faces`.
+priv fn text_item(id: u32, plain: str, s: Spec, dir: Dir, ai: Cross, below: f32, faces: Faces, ink: Ink, mut v: ui.View<Msg>) {
     let line = ink.line()
-    let set = ink.fs * LINE
-    // Half of what the line height adds to the font's own height; negative for tight lines.
-    let half = (line - set) * 0.5
     let single = s.trunc || s.clamp == 1 || one_word(plain)
     let w: ui.Sizing = if dir is .Row || (dir is .Col && !(ai is .Stretch | .Unset)) { .Hug } else { .Fill }
-    let st = ui.Style {
-        font: ink.font()
+    // The host wraps any run taller than 2.2 times its size, so loose single lines get padding.
+    let slack: f32 = if single && line > ink.fs * 2.0 { (line - ink.fs * 2.0) * 0.5 } else { 0.0 }
+    let style = v.style(ui.Style {
+        font: ink.font(faces)
         color: .Some(css_color(ink.fg, ink.under))
         pressed_color: match ink.press_fg { .Some(c) => .Some(css_color(c, ink.under)), .None => .None }
         inherit_hover: ink.press_fg is .Some(_)
-    }
-    // The host wraps any run taller than 2.2 times its size, so loose single lines get padding.
-    let slack: f32 = if single { if line > ink.fs * 2.0 { (line - ink.fs * 2.0) * 0.5 } else { 0.0 } } else if half > 0.0 { half } else { 0.0 }
-    st.pad = ltrb(0.0, slack, 0.0, slack)
-    let style = v.style(st)
-    let tight = !single && half < 0.0
-    if tight || below != 0.0 {
+        pad: ltrb(0.0, slack, 0.0, slack)
+    })
+    if below != 0.0 {
         let g = v.open_col("", ui.Box { w, snap: true })
         v.decl.id[v.decl.len() - 1] = node_key(id).child("w")
-        set_pad(mut v, ltrb(0.0, if tight { half } else { 0.0 }, 0.0, (if tight { half } else { 0.0 }) + below))
-        text_run(id, plain, ink.up, w, single, line, set, slack, s.clamp, style, mut v)
+        set_pad(mut v, ltrb(0.0, 0.0, 0.0, below))
+        text_run(id, plain, ink.up, w, single, line, s.clamp, style, mut v)
         v.end(move g)
     } else {
-        text_run(id, plain, ink.up, w, single, line, set, slack, s.clamp, style, mut v)
+        text_run(id, plain, ink.up, w, single, line, s.clamp, style, mut v)
     }
 }
 
-priv fn text_run(id: u32, plain: str, up: bool, w: ui.Sizing, single: bool, line: f32, set: f32, slack: f32, clamp: u32, style: ui.StyleId, mut v: ui.View<Msg>) {
+priv fn text_run(id: u32, plain: str, up: bool, w: ui.Sizing, single: bool, line: f32, clamp: u32, style: ui.StyleId, mut v: ui.View<Msg>) {
     let h: ui.Sizing = if single { points(line) } else { .Hug }
     if up { v.text_box("", std.text.upper(plain), w, h, style) } else { v.text_box("", plain, w, h, style) }
     let at = v.decl.len() - 1
     v.decl.id[at] = node_key(id)
     if !single {
-        if slack > 0.0 { v.decl.min_h[at] = line }
-        // Only whole lines are drawn, so two spare points hide rounding and show nothing.
-        if clamp > 1 { v.decl.max_h[at] = set * clamp.to_f32() + slack * 2.0 + 2.0 }
+        v.decl.min_h[at] = line
+        if clamp > 1 { v.decl.max_h[at] = line * clamp.to_f32() }
     }
 }

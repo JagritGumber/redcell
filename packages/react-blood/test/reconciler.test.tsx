@@ -79,11 +79,11 @@ test("data-shared is the node's stable key, before id", () => {
 });
 
 test("removing frees the subtree once, and ids are never reused", () => {
-  const { fake, render, last } = mount(<div><p key="a"><b>1</b></p><p key="b">2</p></div>);
+  const { fake, render, last } = mount(<div><p key="a"><h2>1</h2></p><p key="b">2</p></div>);
   render(<div><p key="b">2</p></div>);
   expect(last()).toEqual([["r", 1, 2]]);
   expect([...fake.nodes.keys()]).toEqual([1, 5, 6]);
-  render(<div><p key="a"><b>1</b></p><p key="b">2</p></div>);
+  render(<div><p key="a"><h2>1</h2></p><p key="b">2</p></div>);
   expect(last()).toEqual([["n", 7, "box", {}], ["n", 8, "box", {}], ["t", 9, "1"], ["a", 8, 9], ["a", 7, 8], ["i", 1, 7, 5]]);
   fake.check();
 });

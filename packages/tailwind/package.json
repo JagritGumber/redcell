@@ -3,8 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./theme.css": "./theme.css"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "gen": "bun scripts/gen.ts",

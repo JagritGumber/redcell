@@ -45,6 +45,7 @@ export function parseMessage(v: unknown): FromHost | null {
       return num(m.id) && PHASES.has(m.ph as string) && num(m.x) && num(m.y) && num(m.w) && num(m.h) ? (v as FromHost) : null;
     case "change": return num(m.id) && typeof m.v === "string" && (m.n === undefined || num(m.n)) ? (v as FromHost) : null;
     case "key": return typeof m.key === "string" ? (v as FromHost) : null;
+    case "boxes": return Array.isArray(m.b) ? (v as FromHost) : null;
     case "shown": return num(m.seq) && num(m.t) ? (v as FromHost) : null;
     case "err": return typeof m.msg === "string" ? (v as FromHost) : null;
     case "closed": return v as FromHost;

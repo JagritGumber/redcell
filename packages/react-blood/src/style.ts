@@ -1,4 +1,5 @@
 import type { Op, Rgba, Style } from "../../protocol/src/index.ts";
+import { resolve } from "../../tailwind/src/index.ts";
 import type { OnceLogger } from "./log.ts";
 
 export type ClassResolver = (className: string) => { style: Style; warnings: string[] };
@@ -80,21 +81,22 @@ export class StyleTable {
   #classes = new Map<string, Style>();
   #ids = new Map<string, number>();
   #free: number[] = [];
+  #stale: number[] = [];
   #last = 0;
   #sweepAt = SWEEP;
   constructor(private readonly resolve: ClassResolver, private readonly log: OnceLogger, private readonly emit: (op: Op) => void) {}
 
   /** `size` is the width/height attribute of img and svg: it applies unless a class or style sets that axis. */
-  id(className: string, inline: Style | undefined, size: { w?: number; h?: number } | undefined, hidden: boolean): number | undefined {
+  id(className: string, inline: Style | undefined, size: { w?: number; h?: number } | undefined, hidden: boolean, look?: Style): number | undefined {
     const cls = className.trim().replace(/\s+/g, " ");
     const inlineKey = inline && Object.keys(inline).length ? JSON.stringify(inline) : "";
     const sizeKey = size && (size.w !== undefined || size.h !== undefined) ? `${size.w}x${size.h}` : "";
-    if (!cls && !inlineKey && !sizeKey && !hidden) return undefined;
-    const key = `${cls}|${inlineKey}|${sizeKey}|${hidden ? 1 : 0}`;
+    if (!cls && !inlineKey && !sizeKey && !hidden && !look) return undefined;
+    const key = `${cls}|${inlineKey}|${sizeKey}|${hidden ? 1 : 0}${look ? JSON.stringify(look) : ""}`;
     const known = this.#ids.get(key);
     if (known) return known;
 
-    const style: Style = { ...this.#class(cls) };
+    const style: Style = { ...look, ...this.#class(cls) };
     if (sizeKey) {
       if (size!.w !== undefined && style.w === undefined && style.wp === undefined) style.w = size!.w;
       if (size!.h !== undefined && style.h === undefined && style.hp === undefined) style.h = size!.h;
@@ -113,6 +115,16 @@ export class StyleTable {
     this.emit(["s", sid, style]);
     return sid;
   }
+
+  /** Every class list is to be read again. The ids in use now stay as they are until `reuse`. */
+  forget() {
+    this.#stale.push(...this.#ids.values());
+    this.#ids.clear();
+    this.#classes.clear();
+  }
+
+  /** After the commit that gave every node a new id. */
+  reuse() { if (this.#stale.length) this.#free.push(...this.#stale.splice(0)); }
 
   get full() { return this.#ids.size >= this.#sweepAt; }
 
@@ -141,17 +153,5 @@ export class StyleTable {
   }
 }
 
-// An import, not require(): Bun's require() does not load the `type: "text"` import inside that package.
-// A failure is kept and reported on first use, so that roots with their own resolver do not need it.
-const tailwind: { resolve?: ClassResolver; error?: unknown } = await import("../../tailwind/src/index.ts").then(
-  (m) => ({ resolve: m.resolve as ClassResolver }),
-  (error: unknown) => ({ error }),
-);
-
 /** The resolver of `packages/tailwind`. */
-export function defaultClassNames(log: OnceLogger): ClassResolver {
-  return tailwind.resolve ?? (() => {
-    log.once("tailwind", `packages/tailwind could not be loaded, so className has no effect: ${tailwind.error}`);
-    return { style: {}, warnings: [] };
-  });
-}
+export const defaultClassNames: ClassResolver = resolve;
