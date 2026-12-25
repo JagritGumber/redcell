@@ -5,7 +5,7 @@ Characters neither the run's face nor the fallback has are drawn from an install
  #define GLYPH_MAX_PX 256u
  // The fallback face takes the slot after the last registrable one.
  #define FALLBACK_SLOT UI_FACE_SLOTS
-+// nochrome: faces found while running, for characters neither face has (Chinese, Japanese, Korean...).
++// redcell: faces found while running, for characters neither face has (Chinese, Japanese, Korean...).
 +#define EXTRA_FACES   6u
 +#define NO_FACE_MEMO  256u
  

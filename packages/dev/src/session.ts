@@ -182,7 +182,7 @@ export async function startDev(entryPath: string, options: DevOptions = {}): Pro
   if (graph.roots.length) {
     const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     Bun.plugin({
-      name: "nochrome-dev",
+      name: "redcell-dev",
       setup(b) {
         b.onLoad({ filter: new RegExp(`^(${graph.roots.map(escape).join("|")})$`) }, ({ path }) => ({ loader: "object", exports: graph.modules.get(path)!.exports }));
       },

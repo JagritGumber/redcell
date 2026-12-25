@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Real compositor input against input-app.tsx on the private desktop. Prints what React heard.
-#   NOCHROME_HOST=.cache/host-input packages/react-blood/test/input-stage.sh
+#   REDCELL_HOST=.cache/host-input packages/react-blood/test/input-stage.sh
 cd "$(dirname "$0")/../../.." || exit 1
 source scripts/env.sh
 exec 8>.cache/stage.lock; flock 8

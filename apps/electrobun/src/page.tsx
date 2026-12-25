@@ -1,6 +1,6 @@
 import { Electroview } from "electrobun/view";
-import { createRemotePlayer, type ToClient } from "@nochrome/audio/client";
-import { mount } from "@nochrome/player/web";
+import { createRemotePlayer, type ToClient } from "@redcell/audio/client";
+import { mount } from "@redcell/player/web";
 import type { Boot, KilnRPC } from "./rpc.ts";
 
 declare global { interface Window { kiln: Boot } }

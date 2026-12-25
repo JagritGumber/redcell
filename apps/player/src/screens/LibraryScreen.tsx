@@ -1,5 +1,5 @@
 import { useMemo, type KeyboardEvent, type Ref } from "react";
-import type { Album } from "@nochrome/audio/client";
+import type { Album } from "@redcell/audio/client";
 import { counted, spelled } from "../lib/format.ts";
 import { search } from "../lib/search.ts";
 import { useKiln, useRoom } from "../lib/store.tsx";

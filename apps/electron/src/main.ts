@@ -2,10 +2,10 @@
 //   KILN_DEMO=1   no sound: a clock instead of mpv
 import { join } from "node:path";
 import { app, BrowserWindow, ipcMain, Menu } from "electron";
-import { createEngine, createPlayer, loadLibrary } from "@nochrome/audio";
-import { serve } from "@nochrome/audio/server";
-import type { Library, ToServer } from "@nochrome/audio/client";
-import { createDemoPlayer } from "@nochrome/player/demo-player";
+import { createEngine, createPlayer, loadLibrary } from "@redcell/audio";
+import { serve } from "@redcell/audio/server";
+import type { Library, ToServer } from "@redcell/audio/client";
+import { createDemoPlayer } from "@redcell/player/demo-player";
 import type { Boot } from "./boot.ts";
 
 // Before `ready`, so Electron never builds its default menu.

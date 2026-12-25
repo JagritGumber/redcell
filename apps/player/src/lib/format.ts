@@ -1,4 +1,4 @@
-import type { Album } from "@nochrome/audio/client";
+import type { Album } from "@redcell/audio/client";
 
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));

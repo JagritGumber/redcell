@@ -9,7 +9,7 @@ namespace host
 /// Spare room kept for one read. A pipe hands over 64 KiB at a time, a socket up to 200 KiB.
 priv const READ_ROOM: u64 = 262_144
 
-/// How long the commits must pause before `NOCHROME_SHOT` saves its picture.
+/// How long the commits must pause before `REDCELL_SHOT` saves its picture.
 priv const SHOT_QUIET_NS: u64 = 400_000_000
 
 /// `ui` sends the focus event of a control only once the GPU has finished a frame with it, and only
@@ -51,7 +51,7 @@ struct State {
     asked: i32 = 0
     /// The last wait was in vain: no more waiting until Bun is heard again.
     deaf: bool = false
-    /// `NOCHROME_TIMING=1`: report on stderr when events go out and when commits come in.
+    /// `REDCELL_TIMING=1`: report on stderr when events go out and when commits come in.
     timing: bool = false
 }
 
@@ -225,7 +225,7 @@ priv fn settle(mut s: State, mut r: ui.app.Runner<ui.app.Main, Msg>) needs { ui.
         let path = std.mem.take(mut s.shot) ?? ""
         let saved = false
         let _ = r.with_window(ui.app.MAIN) { mut sh => saved = sh.screenshot(path) }
-        if !saved { put_err(mut s.out, "could not save $path; pictures need NOCHROME_HEADLESS=1") }
+        if !saved { put_err(mut s.out, "could not save $path; pictures need REDCELL_HEADLESS=1") }
     }
 }
 
@@ -247,8 +247,8 @@ pub fn main() -> u8 {
             t: Tree.new(.None), m: Media.new(), title: ""
             spec: ui.app.WindowSpec.standard(1.0, 1.0)
             pending: std.bytes.Bytes.with_capacity(READ_ROOM), out: std.bytes.Bytes.with_capacity(4096)
-            shot: std.sys.Env.var("NOCHROME_SHOT")
-            timing: std.sys.Env.var("NOCHROME_TIMING") is .Some(_)
+            shot: std.sys.Env.var("REDCELL_SHOT")
+            timing: std.sys.Env.var("REDCELL_TIMING") is .Some(_)
         }
         let h = wait_hello(mut s)
         if s.eof { return 0 }
@@ -260,7 +260,7 @@ pub fn main() -> u8 {
         } }
         apply_lines(mut s)
 
-        let headless = (std.sys.Env.var("NOCHROME_HEADLESS") ?? "") == "1"
+        let headless = (std.sys.Env.var("REDCELL_HEADLESS") ?? "") == "1"
         let r = if headless { ui.app.Runner.open_headless<ui.app.Main, Msg>(.Scale1x) } else { ui.app.Runner.open<ui.app.Main, Msg>() }
         defer r.close()
         for f in h.fonts {

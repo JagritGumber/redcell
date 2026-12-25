@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { Album } from "@nochrome/audio/client";
+import type { Album } from "@redcell/audio/client";
 import { clock } from "../lib/format.ts";
 import { useCurrent, useIsOn, useKiln, usePlayer } from "../lib/store.tsx";
 import { Icon } from "./Icon.tsx";

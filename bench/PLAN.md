@@ -2,7 +2,7 @@
 
 All runs on the private stage, same machine state, at least 5 runs each, medians, raw runs kept.
 
-1. **The race:** Kiln in nochrome, Electrobun, Electron. PSS over the whole process tree (JavaScript
+1. **The race:** Kiln in redcell, Electrobun, Electron. PSS over the whole process tree (JavaScript
    runtime included, mpv excluded unless playing) idle after 30 s; cold start to first visible frame;
    shipped size.
 2. **What React costs:** a one-button counter three ways: pure Blood (no React, no Bun), React over

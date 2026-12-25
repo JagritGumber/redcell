@@ -1,5 +1,5 @@
 {
-  "name": "@nochrome/electron",
+  "name": "@redcell/electron",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -7,8 +7,8 @@
     "build": "./build.sh"
   },
   "dependencies": {
-    "@nochrome/audio": "workspace:*",
-    "@nochrome/player": "workspace:*",
+    "@redcell/audio": "workspace:*",
+    "@redcell/player": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

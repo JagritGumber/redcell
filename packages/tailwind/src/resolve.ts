@@ -1,4 +1,4 @@
-import type { Style, StatePaint } from "@nochrome/protocol";
+import type { Style, StatePaint } from "@redcell/protocol";
 import { pack, type Color } from "./color.ts";
 import { compareRules } from "./order.ts";
 import { round } from "./theme.ts";

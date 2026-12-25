@@ -1,7 +1,7 @@
 // React Fast Refresh for modules evaluated by graph.ts, plus a guard around every component:
 // a render error in fresh code must not unmount the app, so the render is suspended and undone.
 import * as React from "react";
-import type { HostConnection } from "@nochrome/react-blood";
+import type { HostConnection } from "@redcell/react-blood";
 // @ts-expect-error react-refresh has no types
 import * as refreshRuntime from "react-refresh/runtime";
 
@@ -45,9 +45,9 @@ export function setErrorListener(fn: (err: unknown) => void) { onHeld = fn; }
 
 /** Installs the DevTools hook. Must run before the first createRoot. */
 export function install() {
-  const g = globalThis as { __REACT_DEVTOOLS_GLOBAL_HOOK__?: Hook; __nochromeRefresh?: boolean };
-  if (g.__nochromeRefresh) return;
-  g.__nochromeRefresh = true;
+  const g = globalThis as { __REACT_DEVTOOLS_GLOBAL_HOOK__?: Hook; __redcellRefresh?: boolean };
+  if (g.__redcellRefresh) return;
+  g.__redcellRefresh = true;
   runtime.injectIntoGlobalHook(g);
   const hook = g.__REACT_DEVTOOLS_GLOBAL_HOOK__!;
   const { inject, onCommitFiberRoot } = hook;

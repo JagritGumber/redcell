@@ -17,15 +17,15 @@
  "zstdLevel": 19,
  "parts": [
   {
-   "part": "dist/nochrome-counter-blood/lib/libwgpu_native.so",
+   "part": "dist/redcell-counter-blood/lib/libwgpu_native.so",
    "bytes": 4650960
   },
   {
-   "part": "dist/nochrome-counter-blood/counter",
+   "part": "dist/redcell-counter-blood/counter",
    "bytes": 1493824
   },
   {
-   "part": "dist/nochrome-counter-blood/run.sh",
+   "part": "dist/redcell-counter-blood/run.sh",
    "bytes": 86
   }
  ],

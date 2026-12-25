@@ -14,7 +14,7 @@ let eventTime = -1.1;
 const noop = () => {};
 
 const config = {
-  rendererPackageName: "@nochrome/react-blood",
+  rendererPackageName: "@redcell/react-blood",
   rendererVersion: version,
   extraDevToolsConfig: null,
   isPrimaryRenderer: true,

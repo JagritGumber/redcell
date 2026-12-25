@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot, flushSync, SpawnTransport } from "../../../packages/react-blood/src/index.ts";
 import { HOST, rng, ROOT, rss } from "./lib.ts";
 const SECS = +(process.env.SECS ?? 240), r = rng(11), N = (n: number) => Math.floor(r() * n);
-process.env.NOCHROME_HEADLESS = "1";
+process.env.REDCELL_HEADLESS = "1";
 const t = new SpawnTransport([HOST]);
 let errors = 0;
 process.on("exit", (c) => console.log("bun exits", c));

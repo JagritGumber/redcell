@@ -19,7 +19,7 @@ afterEach(() => { for (const p of mine) if (alive(p)) process.kill(p, "SIGKILL")
 
 function start(cmd: string[] = [process.execPath, APP]) {
   // setsid: its own process group, as a job in a terminal has.
-  const app = Bun.spawn(["setsid", ...cmd], { stdin: "ignore", stdout: "ignore", stderr: "ignore", env: { ...process.env, NOCHROME_HOST: HOST, NOCHROME_HEADLESS: "1", KILN_NULL: "1", KILN_PLAY: album } });
+  const app = Bun.spawn(["setsid", ...cmd], { stdin: "ignore", stdout: "ignore", stderr: "ignore", env: { ...process.env, REDCELL_HOST: HOST, REDCELL_HEADLESS: "1", KILN_NULL: "1", KILN_PLAY: album } });
   mine.add(app.pid);
   const find = (name: string) => kids(app.pid).find((p) => comm(p) === name);
   return { app, pid: app.pid, find };
@@ -111,7 +111,7 @@ test("the window closes, the host dies, stdin or stdout closes, all in the middl
 }, 20_000);
 
 test("nobody reads the host's stdout: it waits, then goes on; stdout closed: it ends", async () => {
-  const { stdin, stdout, pid, exited } = Bun.spawn([HOST], { stdin: "pipe", stdout: "pipe", stderr: "ignore", env: { ...process.env, NOCHROME_HEADLESS: "1" } });
+  const { stdin, stdout, pid, exited } = Bun.spawn([HOST], { stdin: "pipe", stdout: "pipe", stderr: "ignore", env: { ...process.env, REDCELL_HEADLESS: "1" } });
   mine.add(pid);
   stdin.write('{"hello":{"title":"t","w":100,"h":100}}\n');
   for (let i = 1; i <= 6000; i++) stdin.write(`{"seq":${i},"ops":[["r",1,${i}],["r",2,${i}]]}\n`); // two errors each

@@ -2,7 +2,7 @@
 # Builds what the benchmark needs besides the apps.  bench/build.sh [tools|counters]   default: both
 #   tools     the capture client and the cache helper -> .cache/bench/bin
 #   counters  the one-button app twice, with the flags of scripts/build:
-#             React in Bun -> dist/nochrome-counter, native/counter -> dist/nochrome-counter-blood
+#             React in Bun -> dist/redcell-counter, native/counter -> dist/redcell-counter-blood
 # Run scripts/build first: the React counter uses the host of dist/kiln. The web versions have their
 # own build.sh in apps/electrobun and apps/electron. `bun bench/run.ts build` runs all of them.
 set -euo pipefail
@@ -17,7 +17,7 @@ if [ $what = all ] || [ $what = tools ]; then
 fi
 if [ $what = all ] || [ $what = counters ]; then
   [ -x dist/kiln/host ] || { echo "run scripts/build first" >&2; exit 1; }
-  D=dist/nochrome-counter; rm -rf $D; mkdir -p $D
+  D=dist/redcell-counter; rm -rf $D; mkdir -p $D
   cp dist/kiln/host $D/host; cp -r dist/kiln/lib $D/lib
   # `timed` is a second program with a clock in it, so the counter that is measured carries none.
   for n in native timed; do
@@ -26,11 +26,11 @@ if [ $what = all ] || [ $what = counters ]; then
       --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile $D/$n >/dev/null
   done
   mv $D/native $D/counter; mv $D/timed $B/bin/timed
-  D=dist/nochrome-counter-blood; rm -rf $D; mkdir -p $D
+  D=dist/redcell-counter-blood; rm -rf $D; mkdir -p $D
   (cd native && ../scripts/heavy blood build counter.main --release -o ../$D/counter)
   strip $D/counter; cp -r dist/kiln/lib $D/lib
   # Every other app starts through a small shell script, so these do too.
-  for D in dist/nochrome-counter dist/nochrome-counter-blood; do
+  for D in dist/redcell-counter dist/redcell-counter-blood; do
     printf '%s\n' '#!/usr/bin/env bash' 'set -e; D="$(cd "$(dirname "$0")" && pwd)"' 'exec "$D/counter" "$@"' >$D/run.sh; chmod +x $D/run.sh
   done
 fi

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { FakeHost } from "@nochrome/react-blood/fake-host";
+import type { FakeHost } from "@redcell/react-blood/fake-host";
 import { mapCount } from "../src/errors.ts";
 import { type DevSession, type Reload, startDev } from "../src/session.ts";
 

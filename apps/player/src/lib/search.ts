@@ -1,4 +1,4 @@
-import type { Album, Library } from "@nochrome/audio/client";
+import type { Album, Library } from "@redcell/audio/client";
 import type { Place } from "./store.tsx";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, "").toLowerCase();

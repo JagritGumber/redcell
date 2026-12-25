@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "nochrome",
+      "name": "redcell",
       "dependencies": {
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -18,11 +18,11 @@
       },
     },
     "apps/electrobun": {
-      "name": "@nochrome/electrobun",
+      "name": "@redcell/electrobun",
       "version": "1.0.0",
       "dependencies": {
-        "@nochrome/audio": "workspace:*",
-        "@nochrome/player": "workspace:*",
+        "@redcell/audio": "workspace:*",
+        "@redcell/player": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -33,11 +33,11 @@
       },
     },
     "apps/electron": {
-      "name": "@nochrome/electron",
+      "name": "@redcell/electron",
       "version": "1.0.0",
       "dependencies": {
-        "@nochrome/audio": "workspace:*",
-        "@nochrome/player": "workspace:*",
+        "@redcell/audio": "workspace:*",
+        "@redcell/player": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -47,28 +47,28 @@
       },
     },
     "apps/player": {
-      "name": "@nochrome/player",
+      "name": "@redcell/player",
       "version": "0.0.0",
       "dependencies": {
-        "@nochrome/audio": "workspace:*",
-        "@nochrome/react-blood": "workspace:*",
-        "@nochrome/tailwind": "workspace:*",
+        "@redcell/audio": "workspace:*",
+        "@redcell/react-blood": "workspace:*",
+        "@redcell/tailwind": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
     },
     "packages/audio": {
-      "name": "@nochrome/audio",
+      "name": "@redcell/audio",
       "version": "0.0.0",
     },
     "packages/dev": {
-      "name": "@nochrome/dev",
+      "name": "@redcell/dev",
       "version": "0.0.0",
       "bin": {
-        "nochrome-dev": "./src/cli.ts",
+        "redcell-dev": "./src/cli.ts",
       },
       "dependencies": {
-        "@nochrome/react-blood": "workspace:*",
+        "@redcell/react-blood": "workspace:*",
         "react": "^19.3.1",
       },
       "devDependencies": {
@@ -76,11 +76,11 @@
       },
     },
     "packages/protocol": {
-      "name": "@nochrome/protocol",
+      "name": "@redcell/protocol",
       "version": "0.0.0",
     },
     "packages/react-blood": {
-      "name": "@nochrome/react-blood",
+      "name": "@redcell/react-blood",
       "version": "0.0.0",
       "dependencies": {
         "react": "^19.3.1",
@@ -88,10 +88,10 @@
       },
     },
     "packages/tailwind": {
-      "name": "@nochrome/tailwind",
+      "name": "@redcell/tailwind",
       "version": "0.0.0",
       "dependencies": {
-        "@nochrome/protocol": "workspace:*",
+        "@redcell/protocol": "workspace:*",
       },
       "devDependencies": {
         "tailwindcss": "4.3.5",
@@ -132,21 +132,21 @@
 
     "@malept/cross-spawn-promise": ["@malept/cross-spawn-promise@2.0.0", "", { "dependencies": { "cross-spawn": "^7.0.1" } }, "sha512-1DpKU0Z5ThltBwjNySMC14g0CkbyhCaz9FkhxqNsZI6uAPJXFS8cMXlBKo26FJ8ZuW6S9GCMcR9IO5k2X5/9Fg=="],
 
-    "@nochrome/audio": ["@nochrome/audio@workspace:packages/audio"],
+    "@redcell/audio": ["@redcell/audio@workspace:packages/audio"],
 
-    "@nochrome/dev": ["@nochrome/dev@workspace:packages/dev"],
+    "@redcell/dev": ["@redcell/dev@workspace:packages/dev"],
 
-    "@nochrome/electrobun": ["@nochrome/electrobun@workspace:apps/electrobun"],
+    "@redcell/electrobun": ["@redcell/electrobun@workspace:apps/electrobun"],
 
-    "@nochrome/electron": ["@nochrome/electron@workspace:apps/electron"],
+    "@redcell/electron": ["@redcell/electron@workspace:apps/electron"],
 
-    "@nochrome/player": ["@nochrome/player@workspace:apps/player"],
+    "@redcell/player": ["@redcell/player@workspace:apps/player"],
 
-    "@nochrome/protocol": ["@nochrome/protocol@workspace:packages/protocol"],
+    "@redcell/protocol": ["@redcell/protocol@workspace:packages/protocol"],
 
-    "@nochrome/react-blood": ["@nochrome/react-blood@workspace:packages/react-blood"],
+    "@redcell/react-blood": ["@redcell/react-blood@workspace:packages/react-blood"],
 
-    "@nochrome/tailwind": ["@nochrome/tailwind@workspace:packages/tailwind"],
+    "@redcell/tailwind": ["@redcell/tailwind@workspace:packages/tailwind"],
 
     "@parcel/watcher": ["@parcel/watcher@2.6.0", "", { "dependencies": { "detect-libc": "^2.0.3", "is-glob": "^4.0.3", "node-addon-api": "^7.0.0", "picomatch": "^4.0.4" }, "optionalDependencies": { "@parcel/watcher-android-arm64": "2.6.0", "@parcel/watcher-darwin-arm64": "2.6.0", "@parcel/watcher-darwin-x64": "2.6.0", "@parcel/watcher-freebsd-x64": "2.6.0", "@parcel/watcher-linux-arm-glibc": "2.6.0", "@parcel/watcher-linux-arm-musl": "2.6.0", "@parcel/watcher-linux-arm64-glibc": "2.6.0", "@parcel/watcher-linux-arm64-musl": "2.6.0", "@parcel/watcher-linux-x64-glibc": "2.6.0", "@parcel/watcher-linux-x64-musl": "2.6.0", "@parcel/watcher-win32-arm64": "2.6.0", "@parcel/watcher-win32-x64": "2.6.0" } }, "sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w=="],
 

@@ -1,5 +1,5 @@
-import { createRemotePlayer } from "@nochrome/audio/client";
-import { mount } from "@nochrome/player/web";
+import { createRemotePlayer } from "@redcell/audio/client";
+import { mount } from "@redcell/player/web";
 import type { Bridge } from "./boot.ts";
 
 declare global { interface Window { kiln: Bridge } }

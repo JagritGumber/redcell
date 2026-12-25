@@ -8,7 +8,7 @@ A new node plays its entrance inside a new parent too.
              .None => {
 -                let parent_new = p_node != ui.NO_NODE && prev_p is .None
 -                if !hand_from(decl, i, l, style.transition, prev, mut t, t_ns) && !parent_new {
-+                // nochrome: a new node inside a new parent enters too, as `@starting-style` does.
++                // redcell: a new node inside a new parent enters too, as `@starting-style` does.
 +                if !hand_from(decl, i, l, style.transition, prev, mut t, t_ns) {
                      if style.fade_enter && !t.is_pinned(id, ui.Prop.Alpha) {
                          t.transition(id, ui.Prop.Alpha, ui.motion.Pose { x: 0.0, v: 0.0 }, opacity, t_ns, style.transition)
@@ -20,7 +20,7 @@ A new node plays its entrance inside a new parent too.
 -                if (dx != 0.0 || dy != 0.0) && i + 1u64 < limit {
 -                    for d in (i + 1u64)..limit {
 +                if (dx != 0.0 || dy != 0.0 || nw != to.w || nh != to.h) && i < limit {
-+                    // nochrome: what is inside scales with it, and until it lands it is above
++                    // redcell: what is inside scales with it, and until it lands it is above
 +                    // everything and cut by nothing but itself.
 +                    let sx: f32 = if to.w > 0.0 { nw / to.w } else { 1.0 }
 +                    let sy: f32 = if to.h > 0.0 { nh / to.h } else { 1.0 }

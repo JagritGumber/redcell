@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // A host without a window. It applies ops to a tree and checks the contract strictly.
 //   In process:  createRoot({ transport: new FakeHost() })
-//   As a binary: NOCHROME_HOST=packages/react-blood/src/fake-host.ts (speaks JSON lines on stdio)
+//   As a binary: REDCELL_HOST=packages/react-blood/src/fake-host.ts (speaks JSON lines on stdio)
 import { isAbsolute } from "node:path";
 import { encode, type FromHost, type Hello, type Mods, type NodeTag, On, type Op, type Props, type Style } from "../../protocol/src/index.ts";
 import { LineReader } from "./lines.ts";

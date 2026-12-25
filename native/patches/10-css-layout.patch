@@ -9,7 +9,7 @@ CSS lengths in layout: percent and aspect-square as negative Fixed, negative pad
 +    if l is ui.Sizing.Fixed { pt } && !(pt < 0.0) { ui.nonneg_f32(pt) } else { ui.nonneg_f32(content) }
 +}
 +
-+/// nochrome: as a height, `Fixed(ASPECT)` is the width layout gave the container (CSS `aspect-ratio: 1`).
++/// redcell: as a height, `Fixed(ASPECT)` is the width layout gave the container (CSS `aspect-ratio: 1`).
 +/// Any other negative `Fixed(-p)` is `p` percent of the parent's inner length (CSS `width: p%`).
 +pub const ASPECT: f32 = -1.0e6
 +

@@ -1,7 +1,7 @@
 import type { ElectrobunConfig } from "electrobun";
 
 export default {
-  app: { name: "Counter", identifier: "studio.nochrome.counter", version: "1.0.0" },
+  app: { name: "Counter", identifier: "studio.redcell.counter", version: "1.0.0" },
   build: {
     mainProcess: "bun",
     bun: { entrypoint: "main.ts", minify: true },

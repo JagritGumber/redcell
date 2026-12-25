@@ -17,10 +17,10 @@ export interface Transport {
   readonly queued: number;
 }
 
-/** The host binary: explicit path, then NOCHROME_HOST, then dist/ and .cache/ upwards from here. */
+/** The host binary: explicit path, then REDCELL_HOST, then dist/ and .cache/ upwards from here. */
 export function findHost(explicit?: string): string {
   if (explicit) return resolve(explicit);
-  const env = process.env.NOCHROME_HOST;
+  const env = process.env.REDCELL_HOST;
   if (env) return resolve(env);
   // A release keeps the host beside the app binary.
   const beside = join(dirname(process.execPath), "host");
@@ -36,7 +36,7 @@ export function findHost(explicit?: string): string {
       if (dirname(dir) === dir) break;
     }
   }
-  throw new Error(`react-blood: no host binary. Set NOCHROME_HOST or build one. Looked in:\n  ${tried.join("\n  ")}`);
+  throw new Error(`react-blood: no host binary. Set REDCELL_HOST or build one. Looked in:\n  ${tried.join("\n  ")}`);
 }
 
 const isPromise = (v: unknown): v is Promise<unknown> => typeof (v as Promise<unknown> | null)?.then === "function";

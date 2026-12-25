@@ -6,10 +6,10 @@ import { BrowserView } from "electrobun/main/browser-view";
 import { BrowserWindow } from "electrobun/main/browser-window";
 import events from "electrobun/main/events";
 import { RESOURCES_FOLDER } from "electrobun/main/paths";
-import { createEngine, createPlayer, loadLibrary } from "@nochrome/audio";
-import { serve } from "@nochrome/audio/server";
-import type { ToServer } from "@nochrome/audio/client";
-import { createDemoPlayer } from "@nochrome/player/demo-player";
+import { createEngine, createPlayer, loadLibrary } from "@redcell/audio";
+import { serve } from "@redcell/audio/server";
+import type { ToServer } from "@redcell/audio/client";
+import { createDemoPlayer } from "@redcell/player/demo-player";
 import type { Boot, KilnRPC } from "./rpc.ts";
 
 const app = resolve(RESOURCES_FOLDER, "app");

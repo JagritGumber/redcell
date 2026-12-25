@@ -1,6 +1,6 @@
 // Saves a class name 20 times into a real window and measures save to shown.
 //   source scripts/env.sh; scripts/stage up
-//   NOCHROME_HOST=.cache/host-dev flock .cache/stage.lock scripts/stage run bun packages/dev/bench/reload.ts
+//   REDCELL_HOST=.cache/host-dev flock .cache/stage.lock scripts/stage run bun packages/dev/bench/reload.ts
 import { cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 

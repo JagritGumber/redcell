@@ -1,4 +1,4 @@
-import type { Library, PlayerApi, PlayerState, Repeat, Track } from "@nochrome/audio/client";
+import type { Library, PlayerApi, PlayerState, Repeat, Track } from "@redcell/audio/client";
 
 export interface DemoOptions {
   initial?: Partial<PlayerState>;

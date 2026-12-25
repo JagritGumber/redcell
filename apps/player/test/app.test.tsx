@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { loadLibrary } from "@nochrome/audio";
-import { createRoot, flushSync } from "@nochrome/react-blood";
-import { FakeHost } from "@nochrome/react-blood/fake-host";
+import { loadLibrary } from "@redcell/audio";
+import { createRoot, flushSync } from "@redcell/react-blood";
+import { FakeHost } from "@redcell/react-blood/fake-host";
 import App, { type Start } from "../src/App.tsx";
 import { createDemoPlayer, type DemoOptions } from "../src/demo-player.ts";
 

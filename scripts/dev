@@ -2,5 +2,5 @@
 # Kiln with hot reload: save a file under apps/player/src and the open window changes.
 set -e; R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"
 [ -x dist/kiln/host ] || scripts/build --host-only
-export NOCHROME_HOST="${NOCHROME_HOST:-$R/dist/kiln/host}"
+export REDCELL_HOST="${REDCELL_HOST:-$R/dist/kiln/host}"
 exec bun packages/dev/src/cli.ts apps/player/src/native.tsx "$@"

@@ -1,4 +1,4 @@
-import type { Library, PlayerState, ToClient, ToServer } from "@nochrome/audio/client";
+import type { Library, PlayerState, ToClient, ToServer } from "@redcell/audio/client";
 
 /** Read once by the preload script, so the first render needs no round trip. */
 export interface Boot { library: Library; state: PlayerState }

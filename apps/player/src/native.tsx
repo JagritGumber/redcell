@@ -7,8 +7,8 @@
 //   KILN_PLAY=id      start playing this album
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { createEngine, createPlayer, loadLibrary, scanFolder } from "@nochrome/audio";
-import { createRoot } from "@nochrome/react-blood";
+import { createEngine, createPlayer, loadLibrary, scanFolder } from "@redcell/audio";
+import { createRoot } from "@redcell/react-blood";
 import fontList from "../../../assets/fonts/fonts.json";
 import App, { type Platform, type Start } from "./App.tsx";
 import { createDemoPlayer } from "./demo-player.ts";

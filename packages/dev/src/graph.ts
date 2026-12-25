@@ -69,7 +69,7 @@ async function build(path: string, source: string, loader: "tsx" | "ts" | "jsx")
   const built = await Bun.build({
     entrypoints: [path], format: "cjs", target: "bun", sourcemap: "external", reactFastRefresh: true,
     plugins: [{
-      name: "nochrome-dev",
+      name: "redcell-dev",
       setup(b) {
         b.onResolve({ filter: /.*/ }, ({ path: spec, kind }) => {
           if (kind.startsWith("entry-point")) return { path };

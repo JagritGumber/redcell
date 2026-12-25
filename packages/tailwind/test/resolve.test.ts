@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import type { Style } from "@nochrome/protocol";
+import type { Style } from "@redcell/protocol";
 import { defaultsSource } from "../scripts/gen.ts";
 import { supportedMarkdown } from "../scripts/supported.ts";
 import { resetWarnings, resolve, warn } from "../src/index.ts";

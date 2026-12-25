@@ -1,5 +1,5 @@
 {
-  "name": "@nochrome/player",
+  "name": "@redcell/player",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,9 +13,9 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@nochrome/audio": "workspace:*",
-    "@nochrome/react-blood": "workspace:*",
-    "@nochrome/tailwind": "workspace:*",
+    "@redcell/audio": "workspace:*",
+    "@redcell/react-blood": "workspace:*",
+    "@redcell/tailwind": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

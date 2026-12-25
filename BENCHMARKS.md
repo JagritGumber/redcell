@@ -1,18 +1,18 @@
 # Benchmarks
 
-The same React source and the same Tailwind classes, three ways: nochrome, Electrobun 2.0.8 (which uses the
+The same React source and the same Tailwind classes, three ways: redcell, Electrobun 2.0.8 (which uses the
 system's WebKitGTK) and Electron 45.8.2. Then one button four ways, to see what React costs next to plain Blood.
 
 ## In short
 
-Kiln in nochrome against the better of the two web versions each time, medians of five runs:
+Kiln in redcell against the better of the two web versions each time, medians of five runs:
 
 - **Memory:** 84 MB against 296 MB, Bun and its JavaScript engine included.
 - **Start to first frame:** 149 ms against 485 ms, or 358 ms against 956 ms with the app's files not cached.
 - **Size:** 115 MB against 167 MB, and Electrobun also needs WebKitGTK from the system. 81 MB of ours is Bun.
 - **Click to pixels:** 28 ms against 32 ms in the median. Too close to call a win.
 
-Where nochrome loses:
+Where redcell loses:
 
 - **Slow clicks:** at the 90th percentile Kiln takes 46 ms, Electron 41 ms.
 - **Paused:** 0.44% of a core, Electron 0.08%.
@@ -25,13 +25,13 @@ trip is 0.9 ms and the pipe takes 0.3 ms both ways.
 While a song plays the window redraws about four times a second, for the progress bar, and not at all when paused. So
 the pending timer that keeps some Blood windows drawing (issue 2727) is not hit here. The album page and the queue
 also have small moving bars, which redraw at 60 frames a second. An early single run on a busy machine, not part of the tables,
-gave 14% of a core for that in nochrome, 37% in Electron and 119% in Electrobun.
+gave 14% of a core for that in redcell, 37% in Electron and 119% in Electrobun.
 
 <!-- tables: bun bench/report.ts -->
 
 ## Kiln, the same React app three ways
 
-| Median | Electrobun | Electron | nochrome |
+| Median | Electrobun | Electron | redcell |
 | --- | ---: | ---: | ---: |
 | Memory, whole process tree (PSS) | 306.9 MB | 296.0 MB | 83.6 MB |
 | Processes | 4 | 7 | 2 |
@@ -58,11 +58,11 @@ Every run:
 | Electron | 3 | 302.4 | 85.0 | 426 | 1575 | 32.9 | 7% |  |
 | Electron | 4 | 267.6 | 84.8 | 677 | 956 | 33.1 | 4% |  |
 | Electron | 5 | 266.7 | 85.0 | 485 | 913 | 33.4 | 4% |  |
-| nochrome | 1 | 89.4 | 74.0 | 144 | 344 | 35.7 | 11% |  |
-| nochrome | 2 | 78.0 | 71.9 | 149 | 324 | 27.7 | 20% | yes |
-| nochrome | 3 | 87.4 | 73.9 | 124 | 358 | 28.5 | 19% | yes |
-| nochrome | 4 | 80.2 | 74.0 | 195 | 488 | 27.1 | 4% |  |
-| nochrome | 5 | 83.6 | 72.0 | 195 | 383 | 29.7 | 6% |  |
+| redcell | 1 | 89.4 | 74.0 | 144 | 344 | 35.7 | 11% |  |
+| redcell | 2 | 78.0 | 71.9 | 149 | 324 | 27.7 | 20% | yes |
+| redcell | 3 | 87.4 | 73.9 | 124 | 358 | 28.5 | 19% | yes |
+| redcell | 4 | 80.2 | 74.0 | 195 | 488 | 27.1 | 4% |  |
+| redcell | 5 | 83.6 | 72.0 | 195 | 383 | 29.7 | 6% |  |
 
 ### Where the memory is (run 3)
 
@@ -79,12 +79,12 @@ Every run:
 | Electron | Kiln gpu-process | 75.9 | 44.6 |
 | Electron | Kiln utility network | 27.3 | 12.8 |
 | Electron | Kiln renderer | 65.7 | 42.1 |
-| nochrome | kiln | 44.4 | 44.4 |
-| nochrome | host | 43.0 | 40.6 |
+| redcell | kiln | 44.4 | 44.4 |
+| redcell | host | 43.0 | 40.6 |
 
 ## What React costs: one button
 
-| Median | Blood alone | Electrobun | Electron | nochrome |
+| Median | Blood alone | Electrobun | Electron | redcell |
 | --- | ---: | ---: | ---: | ---: |
 | Memory, whole process tree (PSS) | 29.4 MB | 248.1 MB | 275.4 MB | 62.3 MB |
 | Processes | 1 | 4 | 7 | 2 |
@@ -116,11 +116,11 @@ Every run:
 | Electron | 3 | 280.0 | 33.2 | 244 | 803 | 28.6 | 4% |  |
 | Electron | 4 | 275.4 | 33.3 | 267 | 676 | 29.6 | 9% |  |
 | Electron | 5 | 275.0 | 33.3 | 278 | 756 | 32.4 | 2% |  |
-| nochrome | 1 | 57.7 | 42.8 | 119 | 177 | 11.1 | 13% |  |
-| nochrome | 2 | 66.5 | 42.9 | 102 | 192 | 13.0 | 3% |  |
-| nochrome | 3 | 59.9 | 42.8 | 91 | 185 | 12.3 | 14% |  |
-| nochrome | 4 | 62.4 | 42.9 | 90 | 171 | 11.1 | 9% |  |
-| nochrome | 5 | 62.3 | 42.9 | 131 | 200 | 18.0 | 4% |  |
+| redcell | 1 | 57.7 | 42.8 | 119 | 177 | 11.1 | 13% |  |
+| redcell | 2 | 66.5 | 42.9 | 102 | 192 | 13.0 | 3% |  |
+| redcell | 3 | 59.9 | 42.8 | 91 | 185 | 12.3 | 14% |  |
+| redcell | 4 | 62.4 | 42.9 | 90 | 171 | 11.1 | 9% |  |
+| redcell | 5 | 62.3 | 42.9 | 131 | 200 | 18.0 | 4% |  |
 
 ### A click across the bridge
 
@@ -142,7 +142,7 @@ Every run:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Electrobun | 9.35% | 3.8 | 5.82% | 3.8 | 0.92% | 0.0 |
 | Electron | 4.81% | 3.8 | 4.38% | 3.8 | 0.08% | 0.0 |
-| nochrome | 3.46% | 3.8 | 2.63% | 3.8 | 0.44% | 0.0 |
+| redcell | 3.46% | 3.8 | 2.63% | 3.8 | 0.44% | 0.0 |
 
 Percent of one core, all processes, without mpv. Medians of 5 runs.
 
@@ -170,7 +170,7 @@ No failed runs.
 
 - **Machine.** One laptop, on mains or battery as noted, also used by a person. A run starts only below 15% CPU use,
   load 4 and with 2.5 GB free. After a minute of waiting it runs anyway and is marked as noisy.
-- **Stage.** A private invisible desktop: Hyprland inside KWin's virtual output, 1600x1000 at 60 Hz, on the real GPU. nochrome and
+- **Stage.** A private invisible desktop: Hyprland inside KWin's virtual output, 1600x1000 at 60 Hz, on the real GPU. redcell and
   Electron are Wayland windows. Electrobun forces X11, so it goes through Xwayland.
 - **Same wrapper for all.** Every app is a release build in its own systemd scope with a 3 GB memory cap. Runs alternate A B C A B C, five each.
 - **Memory.** PSS of every process in the scope 30 s after start, from `smaps_rollup`, JavaScript runtimes included. Shared

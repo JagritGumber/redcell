@@ -15,7 +15,7 @@ import { Container } from "./tree.ts";
 export interface CloseInfo { code: number | null; reason: string }
 
 export interface RootOptions extends Partial<Hello> {
-  /** Host binary. Default: NOCHROME_HOST, then dist/host or .cache/host upwards from here. */
+  /** Host binary. Default: REDCELL_HOST, then dist/host or .cache/host upwards from here. */
   hostPath?: string;
   /** Replaces the spawned process, for example with a FakeHost. */
   transport?: Transport;
@@ -106,7 +106,7 @@ export function createRoot(options: RootOptions = {}): Root {
     () => {},
   );
 
-  host.start({ title: "nochrome", w: 1200, h: 760, ...hello }, onEvent, (code, reason, asked) => {
+  host.start({ title: "redcell", w: 1200, h: 760, ...hello }, onEvent, (code, reason, asked) => {
     if (asked || unmounted) return;
     if (!closeSent) log.error(`the host ended unexpectedly (${reason})`);
     closed({ code, reason });

@@ -1,5 +1,5 @@
 // The same counter with a clock on every step of a click. Prints one JSON line per click on stdout.
-// Host times come from its stderr (NOCHROME_TIMING=1): `in NS` read a commit, `out NS` wrote events.
+// Host times come from its stderr (REDCELL_TIMING=1): `in NS` read a commit, `out NS` wrote events.
 // `shown.t` in the protocol is the host's clock when the frame went to the GPU.
 import { dlopen, FFIType, ptr } from "bun:ffi";
 import { createRoot, findHost, type Transport, type TransportHandlers } from "../../packages/react-blood/src/index.ts";
@@ -20,7 +20,7 @@ let click: { got: number; sent: number } | undefined;
 const hostIn: number[] = [], hostOut: number[] = [];
 
 class Timed implements Transport {
-  #proc = Bun.spawn([findHost()], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, NOCHROME_TIMING: "1" } });
+  #proc = Bun.spawn([findHost()], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, REDCELL_TIMING: "1" } });
   queued = 0;
   start(h: TransportHandlers) {
     void (async () => {

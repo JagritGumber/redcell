@@ -1,9 +1,9 @@
-// Talks to the real host without React. NOCHROME_HOST picks the binary (default dist/kiln/host).
+// Talks to the real host without React. REDCELL_HOST picks the binary (default dist/kiln/host).
 import { join, resolve } from "node:path";
 import { basename } from "node:path";
 import { readFileSync } from "node:fs";
 export const ROOT = resolve(import.meta.dir, "../../..");
-export const HOST = process.env.NOCHROME_HOST ?? join(ROOT, "dist/kiln/host");
+export const HOST = process.env.REDCELL_HOST ?? join(ROOT, "dist/kiln/host");
 export const TMP = join(ROOT, ".cache/break");
 export const rss = (pid: number) => { try { return Math.round(+/VmRSS:\s+(\d+)/.exec(readFileSync(`/proc/${pid}/status`, "utf8"))![1]! / 1024); } catch { return -1; } };
 export const peak = (pid: number) => { try { return Math.round(+/VmHWM:\s+(\d+)/.exec(readFileSync(`/proc/${pid}/status`, "utf8"))![1]! / 1024); } catch { return -1; } };
@@ -15,7 +15,7 @@ export class Host {
   proc: Bun.Subprocess<"pipe", "pipe", "pipe">;
   constructor(env: Record<string, string> = {}, hello: any = { title: "t", w: 400, h: 300 }) {
     // Every host gets its own 1 GB scope and a time limit: a runaway one dies alone.
-    this.proc = Bun.spawn([join(ROOT, "scripts/cap"), "1G", "nice", "-n10", HOST], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, NC_CAPPED: "", NOCHROME_HEADLESS: "1", ...env } });
+    this.proc = Bun.spawn([join(ROOT, "scripts/cap"), "1G", "nice", "-n10", HOST], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, NC_CAPPED: "", REDCELL_HEADLESS: "1", ...env } });
     const { stdout, stderr } = this.proc;
     (async () => { let tail = ""; const d = new TextDecoder(); try { for await (const c of stdout) { const p = (tail + d.decode(c, { stream: true })).split("\n"); tail = p.pop()!; for (const l of p) { try { this.events.push(JSON.parse(l)); } catch { this.events.push({ e: "BADJSON", l }); } } } } catch {} })();
     (async () => { this.err = await new Response(stderr).text(); })();

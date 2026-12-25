@@ -87,7 +87,7 @@ test("the player itself, on a copy, with the real host and mpv: saves while musi
   symlinkSync(join(ROOT, "assets"), join(dir, "assets"));
   symlinkSync(join(ROOT, "apps/player/node_modules"), join(dir, "apps/player/node_modules"));
   const album = JSON.parse(readFileSync(join(ROOT, "assets/library.json"), "utf8")).albums[0].id;
-  const p = Bun.spawn([process.execPath, join(ROOT, "packages/dev/src/cli.ts"), join(src, "native.tsx")], { cwd: ROOT, stdout: "pipe", stderr: "pipe", env: { ...process.env, NOCHROME_HOST: HOST, NOCHROME_HEADLESS: "1", KILN_NULL: "1", KILN_PLAY: album } });
+  const p = Bun.spawn([process.execPath, join(ROOT, "packages/dev/src/cli.ts"), join(src, "native.tsx")], { cwd: ROOT, stdout: "pipe", stderr: "pipe", env: { ...process.env, REDCELL_HOST: HOST, REDCELL_HEADLESS: "1", KILN_NULL: "1", KILN_PLAY: album } });
   let out = "";
   for (const s of [p.stdout, p.stderr]) void (async () => { for await (const c of s) out += new TextDecoder().decode(c); })();
   const until = async (what: RegExp, from = 0) => { for (let i = 0; i < 800 && !what.test(out.slice(from)); i++) await Bun.sleep(10); if (!what.test(out.slice(from))) throw new Error(`no ${what} in:\n${out.slice(-3000)}`); };

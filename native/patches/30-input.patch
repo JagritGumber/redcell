@@ -5,7 +5,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
      last_edit_ns: u64 = 0
      pointer: FieldPointer = FieldPointer {}
      line: FieldLine = FieldLine {}
-+    /// nochrome: the length before the app last replaced the value, until the next edit.
++    /// redcell: the length before the app last replaced the value, until the next edit.
 +    rewrote: Option<u64> = .None
  }
  
@@ -36,7 +36,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
                  w.eph.declared_selection = .Some(next)
                  w.eph.deferred_selection = .None
 -                let clamped = clamp_field_selection(w, id, f.selection)
-+                // nochrome: a caret inside the text keeps its place when the app rewrites the value.
++                // redcell: a caret inside the text keeps its place when the app rewrites the value.
 +                let kept: ui.FieldSelection = if f.rewrote is .Some(was) && w.eph.caret is .Some(c) && c.field == id && c.at.to_u64() < was {
 +                    ui.FieldSelection { anchor: c.at.to_u64(), caret: c.at.to_u64() }
 +                } else { f.selection }
@@ -50,9 +50,9 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
      /// True iff the latest `Input.Key` ran a binding, was taken by an `on_input` handler or did
      /// something built in, so a host can leave a key nobody wanted (such as Android's Back) to the system.
      pub key_handled: bool = false
-+    /// nochrome: a key press nothing used, on its way to `View.on_window_key`.
++    /// redcell: a key press nothing used, on its way to `View.on_window_key`.
 +    window_key: Option<(ui.KeyIn, ui.Mods)> = .None
-+    /// nochrome: the control the cursor shape was last set for.
++    /// redcell: the control the cursor shape was last set for.
 +    cursor_for: Option<ui.Id> = .None
      /// Set when an effect asked to enter or leave full screen; the next step hands it to the shell.
      fullscreen: bool
@@ -75,7 +75,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
                  own_key(mut w, key, mods)
              }
              w.key_handled = !(kn is .Idle && act is .Done)
-+            // nochrome: a caret key that cannot move and a rejected character still belong to the field.
++            // redcell: a caret key that cannot move and a rejected character still belong to the field.
 +            let chord = mods.cmd || mods.ctrl
 +            let typing = ui.engine.focused_single_field(w) is .Some
 +                && (!(ui.edit_key(key, mods) is .Pass) || (!chord && key is ui.KeyIn.Char { .. } | ui.KeyIn.Space | ui.KeyIn.Enter))
@@ -89,7 +89,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
      }
  }
  
-+/// nochrome: hears every key press that no binding, control or text field used.
++/// redcell: hears every key press that no binding, control or text field used.
 +@inline
 +pub fn View.on_window_key<Msg>(mut v: ui.View<Msg>, send: |ui.KeyIn, ui.Mods| -> Msg) {
 +    if ui.engine.take_window_key(mut v) is .Some((key, mods)) {
@@ -98,7 +98,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
 +    }
 +}
 +
-+/// nochrome: how the pointer and Tab treat the target node of `on_click`.
++/// redcell: how the pointer and Tab treat the target node of `on_click`.
 +pub fn View.control_hints<Msg>(mut v: ui.View<Msg>, hand: bool, tab_skip: bool) {
 +    let .Some(node) = last_scoped_node(v) else { return }
 +    if !hand && !tab_skip { return }
@@ -113,7 +113,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
      value_len: u32 = 0
      read_only: bool = false
      editor: Option<EditorTarget> = .None
-+    /// nochrome: `TextField.rewrote`.
++    /// redcell: `TextField.rewrote`.
 +    rewrote: Option<u64> = .None
  }
  
@@ -145,7 +145,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
 +@budget(max_heap_allocs: 0)
 +fn is_tab_skip_node(d: ui.engine.Decl, node: u64) -> bool { has_node_mark(d, node, .TabSkip) }
 +
-+/// nochrome: the cursor over control `id`. The hand is inherited, as in CSS; a field has the text beam.
++/// redcell: the cursor over control `id`. The hand is inherited, as in CSS; a field has the text beam.
 +@budget(max_heap_allocs: 0)
 +fn cursor_over(d: ui.engine.Decl, id: ui.Id) -> ui.PointerCursor {
 +    if id.is_none() { return .Default }
@@ -159,7 +159,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
 +    }
 +}
 +
-+/// nochrome: the `InputRequest.key` of a key press nobody used.
++/// redcell: the `InputRequest.key` of a key press nobody used.
 +pub const WINDOW_KEY: u64 = 1u64
 +
  /// Inserts `m` into `d.marks` preserving non-decreasing `node` preorder (O(1) fast path when
@@ -203,9 +203,9 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
      decorative: bool = false
      draggable: bool = false
      input_handler: bool = false
-+    /// nochrome: shows the hand cursor.
++    /// redcell: shows the hand cursor.
 +    hand: bool = false
-+    /// nochrome: takes focus from the pointer but not from Tab.
++    /// redcell: takes focus from the pointer but not from Tab.
 +    tab_skip: bool = false
      flags: u8
      value_at: u32
@@ -216,7 +216,7 @@ Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), car
  
  priv fn route_finish_dispatch<Msg>(sh: ui.Window, mut w: ui.Scene<Msg>) -> u8 needs { ui.WindowHost } {
      sync_field_clipboard_out(mut w, sh.core.host_handle())
-+    // nochrome: the cursor follows the hovered control.
++    // redcell: the cursor follows the hovered control.
 +    let hover = w.hovered()
 +    if w.cursor_for != .Some(hover) {
 +        let shape = cursor_over(w.slab.v.decl, hover)

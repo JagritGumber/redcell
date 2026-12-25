@@ -31,7 +31,7 @@
 +            let quiet = q.quiet && q.is_empty() && r.phase is .Shell
 +            q.quiet = false
 +            if !quiet { return r.end_on_pump(ix, move q) }
-+            // nochrome: a timer or fd message that changed nothing costs no draw and no frame.
++            // redcell: a timer or fd message that changed nothing costs no draw and no frame.
 +            r.live[ix].session.queue_cmds(move q)
 +            r.live[ix].session.scene.pending = r.quiet_pending
 +            commit_inflight_shell(mut r)
@@ -46,7 +46,7 @@
  /// zero-allocation steady-state frames for single and multi-effect batches.
  pub struct Cmds<Msg> {
      priv items: Vec<ui.Effect<Msg>> = []
-+    /// nochrome: set by `on` when the message changed nothing that is drawn.
++    /// redcell: set by `on` when the message changed nothing that is drawn.
 +    pub quiet: bool = false
  }
  

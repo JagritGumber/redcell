@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { Library, PlayerApi } from "@nochrome/audio/client";
+import type { Library, PlayerApi } from "@redcell/audio/client";
 import { PlayerBar } from "./components/PlayerBar.tsx";
 import { QueuePanel } from "./components/QueuePanel.tsx";
 import { Rail } from "./components/Rail.tsx";

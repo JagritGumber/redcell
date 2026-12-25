@@ -1,5 +1,5 @@
 // Every supported utility: how a class name becomes a change to the computed values in `Computed`.
-import type { Style } from "@nochrome/protocol";
+import type { Style } from "@redcell/protocol";
 import { parseColor, type Color } from "./color.ts";
 import { rank, type Prop } from "./order.ts";
 import * as T from "./theme.ts";

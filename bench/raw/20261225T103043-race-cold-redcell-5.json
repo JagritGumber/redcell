@@ -1,0 +1,36 @@
+{
+ "kind": "race-cold",
+ "app": "redcell",
+ "n": 5,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 3.59,
+  "availableMb": 8023,
+  "swapUsedMb": 10740,
+  "busy": 0.143
+ },
+ "after": {
+  "load1": 3.59,
+  "availableMb": 7922,
+  "swapUsedMb": 10831
+ },
+ "noisy": false,
+ "marks": {
+  "window": 382.51,
+  "content": 382.51,
+  "settled": 531.73,
+  "captures": 76,
+  "longestGapMs": 27.365
+ },
+ "cache": {
+  "beforeKb": 0,
+  "afterKb": 0
+ }
+}

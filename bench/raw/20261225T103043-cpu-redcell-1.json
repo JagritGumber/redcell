@@ -1,0 +1,100 @@
+{
+ "kind": "cpu",
+ "app": "redcell",
+ "n": 1,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 0.87,
+  "availableMb": 7440,
+  "swapUsedMb": 7768,
+  "busy": 0.022
+ },
+ "after": {
+  "load1": 1.67,
+  "availableMb": 7175,
+  "swapUsedMb": 7673
+ },
+ "noisy": false,
+ "playing": {
+  "seconds": 20.01921976999985,
+  "cpuSeconds": 0.70605,
+  "mpvSeconds": 0.38,
+  "cpuPercent": 3.5268607273998933,
+  "gpuPercent": 3.9731670521543307,
+  "processes": [
+   {
+    "pid": 856920,
+    "name": "kiln",
+    "cpuSeconds": 0.45
+   },
+   {
+    "pid": 856946,
+    "name": "host",
+    "cpuSeconds": 0.24
+   },
+   {
+    "pid": 857111,
+    "name": "mpv",
+    "cpuSeconds": 0.38
+   }
+  ],
+  "framesPerSecond": 3.8
+ },
+ "bare": {
+  "seconds": 20.005957431999967,
+  "cpuSeconds": 0.5379510000000001,
+  "mpvSeconds": 0.41,
+  "cpuPercent": 2.6889540369586897,
+  "gpuPercent": 2.631124242811999,
+  "processes": [
+   {
+    "pid": 856920,
+    "name": "kiln",
+    "cpuSeconds": 0.35
+   },
+   {
+    "pid": 856946,
+    "name": "host",
+    "cpuSeconds": 0.19
+   },
+   {
+    "pid": 857111,
+    "name": "mpv",
+    "cpuSeconds": 0.41
+   }
+  ],
+  "framesPerSecond": 3.8
+ },
+ "paused": {
+  "seconds": 20.015105392000173,
+  "cpuSeconds": 0.082128,
+  "mpvSeconds": 0,
+  "cpuPercent": 0.4103300901569357,
+  "gpuPercent": 0,
+  "processes": [
+   {
+    "pid": 856920,
+    "name": "kiln",
+    "cpuSeconds": 0.07
+   },
+   {
+    "pid": 856946,
+    "name": "host",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 857111,
+    "name": "mpv",
+    "cpuSeconds": 0
+   }
+  ],
+  "framesPerSecond": 0
+ }
+}

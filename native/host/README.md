@@ -27,9 +27,9 @@ blood test host
 
 | Variable | Effect |
 |---|---|
-| `NOCHROME_HEADLESS=1` | render offscreen at 1x with no window and no display server |
-| `NOCHROME_SHOT=path` | save one PNG after the first commit is shown and 400 ms pass without another. Needs `NOCHROME_HEADLESS=1`: the renderer keeps no readable copy of a real window, so use a screenshot tool for those. |
-| `NOCHROME_TIMING=1` | print `timing in NS` when a commit is about to be read and `timing out NS` when events were written, on stderr (CLOCK_MONOTONIC; `bench/run.ts counter` uses it) |
+| `REDCELL_HEADLESS=1` | render offscreen at 1x with no window and no display server |
+| `REDCELL_SHOT=path` | save one PNG after the first commit is shown and 400 ms pass without another. Needs `REDCELL_HEADLESS=1`: the renderer keeps no readable copy of a real window, so use a screenshot tool for those. |
+| `REDCELL_TIMING=1` | print `timing in NS` when a commit is about to be read and `timing out NS` when events were written, on stderr (CLOCK_MONOTONIC; `bench/run.ts counter` uses it) |
 
 ## Behaviour worth knowing
 

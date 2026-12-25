@@ -1,5 +1,5 @@
 import type { RPCSchema } from "electrobun/view";
-import type { Library, PlayerState, ToClient, ToServer } from "@nochrome/audio/client";
+import type { Library, PlayerState, ToClient, ToServer } from "@redcell/audio/client";
 
 export type KilnRPC = {
   bun: RPCSchema<{ requests: {}; messages: { player: ToServer } }>;

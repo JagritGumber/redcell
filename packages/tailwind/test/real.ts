@@ -1,7 +1,7 @@
 // Real Tailwind 4.3.5 as the reference: compiles classes, runs the CSS cascade over the rules, and
 // reads off the facts a `Style` also expresses. Shares no code with src/ on purpose.
 import { readFileSync } from "node:fs";
-import type { Style } from "@nochrome/protocol";
+import type { Style } from "@redcell/protocol";
 import { compile } from "tailwindcss";
 
 type Decl = [prop: string, value: string];

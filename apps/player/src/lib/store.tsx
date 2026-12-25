@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import type { Album, Library, PlayerApi, PlayerState, Track } from "@nochrome/audio/client";
+import type { Album, Library, PlayerApi, PlayerState, Track } from "@redcell/audio/client";
 
 export interface KeyInput {
   key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean;

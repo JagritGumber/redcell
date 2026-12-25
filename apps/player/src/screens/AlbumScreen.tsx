@@ -1,4 +1,4 @@
-import type { Album } from "@nochrome/audio/client";
+import type { Album } from "@redcell/audio/client";
 import { albumLength, counted, minutes } from "../lib/format.ts";
 import { useAlbumActivity, useKiln } from "../lib/store.tsx";
 import { Icon } from "../components/Icon.tsx";

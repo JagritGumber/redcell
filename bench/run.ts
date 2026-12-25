@@ -1,7 +1,7 @@
 // The benchmark.   bun bench/run.ts build | race | counter | cpu | frozen | size | all   [options]
 //   --quick        1 run, short waits: a smoke test of the harness, not a result
 //   --runs N       runs per app (default 5)
-//   --only a,b     app ids, for example nochrome,electron
+//   --only a,b     app ids, for example redcell,electron
 //   --wait MIN     wait this long for the locks and for a quiet machine (default 0: refuse at once)
 //   --force        measure on a busy machine anyway; every run is marked as noisy
 // Raw results go to bench/raw/, one JSON file per run. `bun bench/report.ts` turns them into tables.
@@ -186,9 +186,9 @@ const race = () => startAndMemory("race", KILN, KILN_LOOK, DEMO);
 async function counter() {
   await startAndMemory("counter", COUNTERS, COUNTER_LOOK);
   // Where a click through the bridge spends its time. A separate program, see bench/counter/timed.tsx.
-  const base = pick(COUNTERS).find((a) => a.id === "counter-nochrome");
+  const base = pick(COUNTERS).find((a) => a.id === "counter-redcell");
   if (!base) return;
-  const timed: App = { ...base, id: "split-nochrome", cmd: [join(BIN, "timed")], env: { NOCHROME_HOST: join(base.files[0]!, "host") } };
+  const timed: App = { ...base, id: "split-redcell", cmd: [join(BIN, "timed")], env: { REDCELL_HOST: join(base.files[0]!, "host") } };
   await interleave("split", [timed], quick ? 1 : 3, async (a) => {
     const run = await Run.start(a, COUNTER_LOOK);
     try {
@@ -261,7 +261,7 @@ async function cpu() {
 // ---- what works while JavaScript stands still
 
 async function frozen() {
-  const app = pick(KILN).find((a) => a.id === "nochrome");
+  const app = pick(KILN).find((a) => a.id === "redcell");
   if (!app) return;
   await interleave("frozen", [app], 1, async () => {
     const run = await Run.start(app, KILN_LOOK, DEMO);
@@ -302,7 +302,7 @@ async function frozen() {
       return { stopped: label(js), steps, ok: steps.every((s) => s.ok) };
     } finally { if (js) try { process.kill(js, "SIGCONT"); } catch { /* gone */ } await run.stop(); }
   });
-  const last = readdirSync(RAW).filter((f) => f.startsWith(`${session}-frozen-nochrome`)).pop();
+  const last = readdirSync(RAW).filter((f) => f.startsWith(`${session}-frozen-redcell`)).pop();
   if (last) for (const s of (await Bun.file(join(RAW, last)).json()).steps ?? []) console.log(`  ${s.ok ? "ok    " : "FAILED"} ${s.step}: ${s.pixels} pixels changed, expected: ${s.expected}`);
 }
 

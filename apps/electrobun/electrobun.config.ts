@@ -1,7 +1,7 @@
 import type { ElectrobunConfig } from "electrobun";
 
 export default {
-  app: { name: "Kiln", identifier: "studio.nochrome.kiln", version: "1.0.0" },
+  app: { name: "Kiln", identifier: "studio.redcell.kiln", version: "1.0.0" },
   build: {
     mainProcess: "bun",
     bun: { entrypoint: "src/main.ts", minify: true },

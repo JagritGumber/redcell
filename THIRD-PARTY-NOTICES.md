@@ -1,6 +1,6 @@
 # Third-party notices
 
-nochrome is under the [MIT License](LICENSE). The code, covers, music, song titles, artist names and icons were made for
+redcell is under the [MIT License](LICENSE). The code, covers, music, song titles, artist names and icons were made for
 this project. The covers and the music come out of the scripts in `tools/gen`, without samples or stock pictures. They
 are under the same licence.
 
