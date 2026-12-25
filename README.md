@@ -10,7 +10,7 @@ Tailwind classes, save the file, and the open window changes while the song play
 
 [Watch that happen, 11 seconds](media/hot-reload.mp4) · [The programs and libraries that are loaded](docs/NO-BROWSER.txt)
 
-**This is an experiment.** It has been tried on one Linux laptop, and Blood is weeks old. Do not build a product on it.
+**This is a prototype.** I made it to see if it could work, and I may stop at any point. It has been tried on one Linux laptop, and Blood is weeks old. Do not build a product on it.
 
 ## Run it
 
