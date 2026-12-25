@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# scripts/cap SIZE CMD...  Runs CMD in its own memory-capped scope (no swap), so a runaway process is
+# killed alone and never takes the machine down. NC_TIMEOUT=seconds adds a time limit.
+# Everything we start goes through here: heavy, stage, and the bun and blood shims on PATH.
+size=$1; shift
+[ -n "${NC_TIMEOUT:-}" ] && set -- timeout -k 5 "$NC_TIMEOUT" "$@"
+[ -n "${NC_CAPPED:-}" ] && exec "$@"
+export NC_CAPPED=$size
+if [ "${NC_USER_RUNTIME:=${XDG_RUNTIME_DIR:-}}" != "/run/user/$(id -u)" ]; then
+  # Inside the private stage: talk to the real user manager, keep the stage's environment for CMD.
+  exec env XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus" \
+    systemd-run --user --scope -q -p MemoryMax="$size" -p MemorySwapMax=0 \
+    env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" "$@"
+fi
+exec systemd-run --user --scope -q -p MemoryMax="$size" -p MemorySwapMax=0 "$@"

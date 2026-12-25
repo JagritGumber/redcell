@@ -1,0 +1,368 @@
+{
+  "albums": [
+    {
+      "id": "slow-weather",
+      "title": "Slow Weather",
+      "artist": "The Loam Assembly",
+      "year": 2021,
+      "genre": "Folk",
+      "cover": "covers/slow-weather.jpg",
+      "color": "#cc6929",
+      "colorDark": "#492212",
+      "tracks": [
+        {
+          "id": "slow-weather-1",
+          "title": "Barometer Falling",
+          "artist": "The Loam Assembly",
+          "duration": 83.207,
+          "file": "music/slow-weather/01 Barometer Falling.opus"
+        },
+        {
+          "id": "slow-weather-2",
+          "title": "A Field Before Rain",
+          "artist": "The Loam Assembly",
+          "duration": 69.873,
+          "file": "music/slow-weather/02 A Field Before Rain.opus"
+        },
+        {
+          "id": "slow-weather-3",
+          "title": "Tin Roof Hymn",
+          "artist": "The Loam Assembly",
+          "duration": 55.38,
+          "file": "music/slow-weather/03 Tin Roof Hymn.opus"
+        },
+        {
+          "id": "slow-weather-4",
+          "title": "Low Cloud, High Hedge",
+          "artist": "The Loam Assembly",
+          "duration": 77.053,
+          "file": "music/slow-weather/04 Low Cloud, High Hedge.opus"
+        },
+        {
+          "id": "slow-weather-5",
+          "title": "The Long Clearing",
+          "artist": "The Loam Assembly",
+          "duration": 75.934,
+          "file": "music/slow-weather/05 The Long Clearing.opus"
+        },
+        {
+          "id": "slow-weather-6",
+          "title": "Everything Dries Eventually",
+          "artist": "The Loam Assembly",
+          "duration": 83.207,
+          "file": "music/slow-weather/06 Everything Dries Eventually.opus"
+        }
+      ]
+    },
+    {
+      "id": "night-bus",
+      "title": "Night Bus to Nowhere Much",
+      "artist": "Vesper Okonjo",
+      "year": 2019,
+      "genre": "Downtempo",
+      "cover": "covers/night-bus.jpg",
+      "color": "#233761",
+      "colorDark": "#1d2d4f",
+      "tracks": [
+        {
+          "id": "night-bus-1",
+          "title": "Upper Deck, Front Seat",
+          "artist": "Vesper Okonjo",
+          "duration": 77.053,
+          "file": "music/night-bus/01 Upper Deck, Front Seat.opus"
+        },
+        {
+          "id": "night-bus-2",
+          "title": "Request Stop",
+          "artist": "Vesper Okonjo",
+          "duration": 71.778,
+          "file": "music/night-bus/02 Request Stop.opus"
+        },
+        {
+          "id": "night-bus-3",
+          "title": "Last One Home Gets the Light",
+          "artist": "Vesper Okonjo",
+          "duration": 71.778,
+          "file": "music/night-bus/03 Last One Home Gets the Light.opus"
+        }
+      ]
+    },
+    {
+      "id": "marmalade-hours",
+      "title": "Marmalade Hours",
+      "artist": "Ondine Marchetti",
+      "year": 2023,
+      "genre": "Chamber Pop",
+      "cover": "covers/marmalade-hours.jpg",
+      "color": "#ee8924",
+      "colorDark": "#47230e",
+      "tracks": [
+        {
+          "id": "marmalade-hours-1",
+          "title": "Ten Past Orange",
+          "artist": "Ondine Marchetti",
+          "duration": 80.349,
+          "file": "music/marmalade-hours/01 Ten Past Orange.opus"
+        },
+        {
+          "id": "marmalade-hours-2",
+          "title": "Peel",
+          "artist": "Ondine Marchetti",
+          "duration": 58.591,
+          "file": "music/marmalade-hours/02 Peel.opus"
+        },
+        {
+          "id": "marmalade-hours-3",
+          "title": "Toast for Two, Table for One",
+          "artist": "Ondine Marchetti",
+          "duration": 83.207,
+          "file": "music/marmalade-hours/03 Toast for Two, Table for One.opus"
+        }
+      ]
+    },
+    {
+      "id": "three-chairs",
+      "title": "Three Chairs",
+      "artist": "Halden Brisk Trio",
+      "year": 1964,
+      "genre": "Jazz",
+      "cover": "covers/three-chairs.jpg",
+      "color": "#eba935",
+      "colorDark": "#422812",
+      "tracks": [
+        {
+          "id": "three-chairs-1",
+          "title": "Sit Down, Norman",
+          "artist": "Halden Brisk Trio",
+          "duration": 86.685,
+          "file": "music/three-chairs/01 Sit Down, Norman.opus"
+        },
+        {
+          "id": "three-chairs-2",
+          "title": "Upholstery",
+          "artist": "Halden Brisk Trio",
+          "duration": 77.689,
+          "file": "music/three-chairs/02 Upholstery.opus"
+        },
+        {
+          "id": "three-chairs-3",
+          "title": "The Wobbly One",
+          "artist": "Halden Brisk Trio",
+          "duration": 85.312,
+          "file": "music/three-chairs/03 The Wobbly One.opus"
+        }
+      ]
+    },
+    {
+      "id": "brass-for-breakfast",
+      "title": "Brass for Breakfast",
+      "artist": "Kettle Parade",
+      "year": 1978,
+      "genre": "Funk",
+      "cover": "covers/brass-for-breakfast.jpg",
+      "color": "#c73921",
+      "colorDark": "#571911",
+      "tracks": [
+        {
+          "id": "brass-for-breakfast-1",
+          "title": "Sunny Side Strut",
+          "artist": "Kettle Parade",
+          "duration": 77.053,
+          "file": "music/brass-for-breakfast/01 Sunny Side Strut.opus"
+        },
+        {
+          "id": "brass-for-breakfast-2",
+          "title": "Two Eggs and a Trombone",
+          "artist": "Kettle Parade",
+          "duration": 63.206,
+          "file": "music/brass-for-breakfast/02 Two Eggs and a Trombone.opus"
+        }
+      ]
+    },
+    {
+      "id": "long-afternoon",
+      "title": "The Long Afternoon",
+      "artist": "Odalys Ferne",
+      "year": 2016,
+      "genre": "Bossa Nova",
+      "cover": "covers/long-afternoon.jpg",
+      "color": "#b8512d",
+      "colorDark": "#4d2016",
+      "tracks": [
+        {
+          "id": "long-afternoon-1",
+          "title": "Shutters",
+          "artist": "Odalys Ferne",
+          "duration": 65.142,
+          "file": "music/long-afternoon/01 Shutters.opus"
+        },
+        {
+          "id": "long-afternoon-2",
+          "title": "Four O'Clock Palm",
+          "artist": "Odalys Ferne",
+          "duration": 77.689,
+          "file": "music/long-afternoon/02 Four O'Clock Palm.opus"
+        }
+      ]
+    },
+    {
+      "id": "rooms-without-clocks",
+      "title": "Rooms Without Clocks",
+      "artist": "Vesper Okonjo",
+      "year": 2024,
+      "genre": "Electronic",
+      "cover": "covers/rooms-without-clocks.jpg",
+      "color": "#d36e29",
+      "colorDark": "#4c2312",
+      "tracks": [
+        {
+          "id": "rooms-without-clocks-1",
+          "title": "Hallway Light",
+          "artist": "Vesper Okonjo",
+          "duration": 63.206,
+          "file": "music/rooms-without-clocks/01 Hallway Light.opus"
+        },
+        {
+          "id": "rooms-without-clocks-2",
+          "title": "The Fifth Door",
+          "artist": "Vesper Okonjo",
+          "duration": 84.562,
+          "file": "music/rooms-without-clocks/02 The Fifth Door.opus"
+        }
+      ]
+    },
+    {
+      "id": "field-notes",
+      "title": "Field Notes for Sleepers",
+      "artist": "Ilse Varga-Moon",
+      "year": 2020,
+      "genre": "Ambient",
+      "cover": "covers/field-notes.jpg",
+      "color": "#345681",
+      "colorDark": "#1d2e43",
+      "tracks": [
+        {
+          "id": "field-notes-1",
+          "title": "Eyelid Weather",
+          "artist": "Ilse Varga-Moon",
+          "duration": 88.921,
+          "file": "music/field-notes/01 Eyelid Weather.opus"
+        }
+      ]
+    },
+    {
+      "id": "salt-flats",
+      "title": "Postcards from the Salt Flats",
+      "artist": "Tamarind Post",
+      "year": 2018,
+      "genre": "Desert Rock",
+      "cover": "covers/salt-flats.jpg",
+      "color": "#db634b",
+      "colorDark": "#4a221c",
+      "tracks": [
+        {
+          "id": "salt-flats-1",
+          "title": "Wish You Were Shade",
+          "artist": "Tamarind Post",
+          "duration": 79.57,
+          "file": "music/salt-flats/01 Wish You Were Shade.opus"
+        }
+      ]
+    },
+    {
+      "id": "gentle-machinery",
+      "title": "Gentle Machinery",
+      "artist": "Pim Castellan",
+      "year": 2022,
+      "genre": "Electronica",
+      "cover": "covers/gentle-machinery.jpg",
+      "color": "#da8777",
+      "colorDark": "#3d2623",
+      "tracks": [
+        {
+          "id": "gentle-machinery-1",
+          "title": "Pulley Song",
+          "artist": "Pim Castellan",
+          "duration": 78.762,
+          "file": "music/gentle-machinery/01 Pulley Song.opus"
+        }
+      ]
+    },
+    {
+      "id": "harvest-radio",
+      "title": "Harvest Radio",
+      "artist": "Benna Sorrel",
+      "year": 2017,
+      "genre": "Indie Folk",
+      "cover": "covers/harvest-radio.jpg",
+      "color": "#c4411f",
+      "colorDark": "#561b10",
+      "tracks": [
+        {
+          "id": "harvest-radio-1",
+          "title": "Sunflower Frequency",
+          "artist": "Benna Sorrel",
+          "duration": 60.984,
+          "file": "music/harvest-radio/01 Sunflower Frequency.opus"
+        }
+      ]
+    },
+    {
+      "id": "oxblood-letters",
+      "title": "Oxblood Letters",
+      "artist": "Nils Harrowgate",
+      "year": 2014,
+      "genre": "Modern Classical",
+      "cover": "covers/oxblood-letters.jpg",
+      "color": "#6a1421",
+      "colorDark": "#5a121d",
+      "tracks": [
+        {
+          "id": "oxblood-letters-1",
+          "title": "Unsent, With Love",
+          "artist": "Nils Harrowgate",
+          "duration": 70.707,
+          "file": "music/oxblood-letters/01 Unsent, With Love.opus"
+        }
+      ]
+    },
+    {
+      "id": "tidal-ledger",
+      "title": "Tidal Ledger",
+      "artist": "Copper Almanac",
+      "year": 2011,
+      "genre": "Post-Rock",
+      "cover": "covers/tidal-ledger.jpg",
+      "color": "#325678",
+      "colorDark": "#1d3041",
+      "tracks": [
+        {
+          "id": "tidal-ledger-1",
+          "title": "Debit, Credit, Foam",
+          "artist": "Copper Almanac",
+          "duration": 88.207,
+          "file": "music/tidal-ledger/01 Debit, Credit, Foam.opus"
+        }
+      ]
+    },
+    {
+      "id": "dogs-of-the-harbour",
+      "title": "Dogs of the Harbour",
+      "artist": "Sunday Ferrymen",
+      "year": 1973,
+      "genre": "Folk Rock",
+      "cover": "covers/dogs-of-the-harbour.jpg",
+      "color": "#31649a",
+      "colorDark": "#192f47",
+      "tracks": [
+        {
+          "id": "dogs-of-the-harbour-1",
+          "title": "Captain Biscuit",
+          "artist": "Sunday Ferrymen",
+          "duration": 67.822,
+          "file": "music/dogs-of-the-harbour/01 Captain Biscuit.opus"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,310 @@
+namespace host
+
+/// Real input against a tree built from wire ops. `out` is what Bun would read.
+priv struct Seat { t: Tree, m: Media, hand: Hand = Hand {}, out: std.bytes.Bytes, now: u64 = 1_000_000_000 }
+
+priv fn paint_seat(d: Seat, mut v: ui.View<Msg>) { draw(d.t, d.m, mut v) }
+
+priv fn on_seat(mut d: Seat, move m: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    let c = move cmds
+    d.hand.report(mut d.t, move m, d.now, mut d.out, mut c)
+    move c
+}
+
+priv fn Seat.commit(mut d: Seat, ops: str) {
+    let asks = Asks {}
+    d.t.apply(mut asks, std.bytes.of_str("{\"seq\":1,\"ops\":[$ops]}"), mut d.out)
+}
+
+priv fn seat(ops: str) -> Seat {
+    let d = Seat { t: Tree.new(.None), m: Media.new(), out: std.bytes.Bytes.new() }
+    d.commit(ops)
+    d
+}
+
+priv struct Bench { d: Seat, w: ui.Scene<Msg>, sh: ui.FakeShell }
+
+priv fn Bench.step(mut b: Bench) {
+    let _ = b.w.step_with(b.d, mut b.sh, ui.OutlineText { advance: 6.5, line: 15.6, ascent: 12.35 }, paint_seat)
+}
+
+priv fn bench(ops: str) -> Bench {
+    let b = Bench { d: seat(ops), w: ui.Scene.open<Msg>(64, 400.0, 300.0), sh: ui.FakeShell {} }
+    b.w.prefer(.Instant)
+    b.step()
+    b
+}
+
+priv fn Bench.input(mut b: Bench, ev: ui.Input) { b.w.input_with(mut b.d, ev, paint_seat, on_seat); b.step() }
+priv fn Bench.move_to(mut b: Bench, x: f32, y: f32) { b.input(.Move { x, y }) }
+priv fn Bench.down(mut b: Bench, x: f32, y: f32) { b.input(.Down { x, y }) }
+priv fn Bench.up(mut b: Bench, x: f32, y: f32) { b.input(.Up { x, y }) }
+priv fn Bench.click(mut b: Bench, x: f32, y: f32) { b.down(x, y); b.up(x, y) }
+priv fn Bench.key(mut b: Bench, key: ui.KeyIn) { b.input(.Key { key, mods: ui.Mods {} }) }
+priv fn Bench.chord(mut b: Bench, key: ui.KeyIn, mods: ui.Mods) { b.input(.Key { key, mods }) }
+priv fn Bench.write(mut b: Bench, text: str) { for c in text.chars() { b.key(.Char { ch: c }) } }
+priv fn Bench.commit(mut b: Bench, ops: str) { b.d.commit(ops); b.w.invalidate(); b.step() }
+
+/// The events since the last call, without quotes and braces, joined by `|`.
+priv fn Bench.said(mut b: Bench) -> str {
+    let all = b.d.out.to_str() catch { std.Malformed { .. } => "bad utf8" }
+    b.d.out.clear()
+    let line = all.replace("}\n", "|").replace("\"", "").replace("{e:", "").replace(".0", "")
+    if line.ends_with("|") { line[0..line.len() - 1].clone() } else { move line }
+}
+priv fn Bench.val(b: Bench, id: u32) -> str { match b.d.t.nodes.get_view(id) { .Some(n) => n.val.clone(), .None => "gone" } }
+priv fn Bench.caret(b: Bench) -> u64 { match b.w.eph.caret { .Some(c) => c.at.to_u64(), .None => 999 } }
+
+const BTN: str = "[\"s\",1,{\"w\":100,\"h\":40}],[\"n\",1,\"button\",{\"s\":1,\"on\":1}],[\"a\",0,1]"
+const FIELD: str = "[\"s\",1,{\"w\":200,\"h\":40,\"p\":[0,12,0,12],\"fg\":4294967295}],[\"n\",1,\"input\",{\"s\":1,\"on\":28,\"val\":\"\",\"ph\":\"Search\"}],[\"a\",0,1]"
+
+test "a click is sent once, on release inside" {
+    let b = bench(BTN)
+    b.down(20.0, 20.0)
+    assert b.said() == ""
+    b.up(20.0, 20.0)
+    assert b.said() == "click,id:1"
+    b.down(20.0, 20.0)
+    b.up(300.0, 200.0)
+    assert b.said() == ""
+}
+
+test "a click on a child without a handler goes to the nearest ancestor with one" {
+    let b = bench("[\"s\",1,{\"w\":100,\"h\":40}],[\"s\",2,{\"w\":50,\"h\":20,\"hover\":{\"bg\":255}}],[\"n\",1,\"box\",{\"s\":1,\"on\":1}],[\"n\",2,\"box\",{\"s\":2}],[\"n\",3,\"box\",{\"s\":1}],[\"a\",3,2],[\"a\",1,3],[\"a\",0,1]")
+    b.click(10.0, 10.0)
+    assert b.said() == "click,id:1"
+    b.click(80.0, 30.0)
+    assert b.said() == "click,id:1"
+}
+
+test "a button inside a clickable row takes its own click" {
+    let b = bench("[\"s\",1,{\"w\":300,\"h\":40}],[\"s\",2,{\"w\":50,\"h\":20}],[\"n\",1,\"box\",{\"s\":1,\"on\":65}],[\"n\",2,\"button\",{\"s\":2,\"on\":1}],[\"a\",1,2],[\"a\",0,1]")
+    b.click(10.0, 10.0)
+    assert b.said() == "click,id:2"
+    b.click(200.0, 10.0)
+    assert b.said() == "click,id:1"
+}
+
+test "double click: two clicks, then dbl; slow or distant presses are not one" {
+    let b = bench("[\"s\",1,{\"w\":100,\"h\":40}],[\"n\",1,\"box\",{\"s\":1,\"on\":65}],[\"a\",0,1]")
+    b.click(20.0, 20.0)
+    b.d.now += 100_000_000
+    b.click(21.0, 20.0)
+    assert b.said() == "click,id:1|click,id:1|dbl,id:1"
+    b.d.now += 100_000_000
+    b.click(21.0, 20.0)
+    assert b.said() == "click,id:1"
+    b.d.now += 500_000_000
+    b.click(21.0, 20.0)
+    b.d.now += 100_000_000
+    b.click(60.0, 20.0)
+    assert b.said() == "click,id:1|click,id:1"
+}
+
+const BAR: str = "[\"s\",1,{\"w\":200,\"h\":20,\"m\":[30,0,0,50]}],[\"n\",1,\"box\",{\"s\":1,\"on\":2}],[\"a\",0,1]"
+
+test "a slider hears the press, moves outside it, and the release" {
+    let b = bench(BAR)
+    b.down(100.0, 40.0)
+    assert b.said() == "ptr,id:1,ph:down,x:50,y:10,w:200,h:20"
+    b.move_to(390.0, 200.0)
+    assert b.said() == "ptr,id:1,ph:move,x:340,y:170,w:200,h:20"
+    b.move_to(10.0, 40.0)
+    assert b.said() == "ptr,id:1,ph:move,x:-40,y:10,w:200,h:20"
+    b.up(10.0, 40.0)
+    assert b.said() == "ptr,id:1,ph:up,x:-40,y:10,w:200,h:20"
+    b.move_to(390.0, 200.0)
+    assert b.said() == ""
+}
+
+test "a lost window cancels the drag" {
+    let b = bench(BAR)
+    b.down(100.0, 40.0)
+    let _ = b.said()
+    b.input(.Cancel)
+    assert b.said() == "ptr,id:1,ph:cancel,x:50,y:10,w:200,h:20"
+}
+
+test "pointer moves over a slider arrive without a press" {
+    let b = bench(BAR)
+    b.move_to(60.0, 35.0)
+    assert b.said() == "ptr,id:1,ph:move,x:10,y:5,w:200,h:20"
+}
+
+test "click and pointer handlers on one node both hear a press" {
+    let b = bench("[\"s\",1,{\"w\":100,\"h\":40}],[\"n\",1,\"button\",{\"s\":1,\"on\":3}],[\"a\",0,1]")
+    b.click(20.0, 20.0)
+    assert b.said() == "ptr,id:1,ph:down,x:20,y:20,w:100,h:40|ptr,id:1,ph:up,x:20,y:20,w:100,h:40|click,id:1"
+    b.key(.Space)
+    assert b.said() == "click,id:1"
+}
+
+test "a disabled button is silent" {
+    let b = bench("[\"s\",1,{\"w\":100,\"h\":40}],[\"n\",1,\"button\",{\"s\":1,\"on\":3,\"dis\":1}],[\"a\",0,1]")
+    b.click(20.0, 20.0)
+    assert b.said() == ""
+}
+
+test "typing, backspace, home, end, selection" {
+    let b = bench(FIELD)
+    b.click(20.0, 20.0)
+    assert b.said() == "focus,id:1"
+    b.write("abc")
+    assert b.said() == "change,id:1,v:a,n:1|change,id:1,v:ab,n:2|change,id:1,v:abc,n:3"
+    b.key(.Backspace)
+    b.key(.Home)
+    b.write("x")
+    assert b.val(1) == "xab" && b.caret() == 1
+    b.key(.End)
+    b.key(.Space)
+    b.write("é")
+    assert b.val(1) == "xab é"
+    b.chord(.Home, ui.Mods { shift: true })
+    b.write("n")
+    assert b.val(1) == "n"
+}
+
+test "copy, cut and paste" {
+    let b = bench(FIELD)
+    b.click(20.0, 20.0)
+    b.write("ab")
+    let ctrl = ui.Mods { cmd: true }
+    b.chord(.Char { ch: 'a' }, ctrl)
+    b.chord(.Char { ch: 'c' }, ctrl)
+    b.key(.End)
+    b.chord(.Char { ch: 'v' }, ctrl)
+    assert b.val(1) == "abab"
+    b.chord(.Char { ch: 'a' }, ctrl)
+    b.chord(.Char { ch: 'x' }, ctrl)
+    assert b.val(1) == ""
+    b.chord(.Char { ch: 'v' }, ctrl)
+    assert b.val(1) == "abab"
+}
+
+test "enter submits, escape blurs and is forwarded, no other key leaks" {
+    let b = bench(FIELD)
+    b.click(20.0, 20.0)
+    b.write("a")
+    let _ = b.said()
+    b.key(.Enter)
+    assert b.said() == "submit,id:1"
+    b.key(.Left)
+    b.key(.Left)
+    b.key(.Home)
+    b.key(.Delete)
+    b.key(.Delete)
+    b.key(.Backspace)
+    assert b.said() == "change,id:1,v:,n:2"
+    b.key(.Escape)
+    assert b.said() == "key,key:Escape,mods:{}|blur,id:1"
+    b.write("f")
+    assert b.said() == "key,key:f,mods:{}"
+}
+
+test "a chord the field does not use reaches the window" {
+    let b = bench(FIELD)
+    b.click(20.0, 20.0)
+    let _ = b.said()
+    b.chord(.Char { ch: 'k' }, ui.Mods { cmd: true })
+    assert b.said() == "key,key:k,mods:{ctrl:true}"
+    b.key(.F { n: 5 })
+    assert b.said() == "key,key:F5,mods:{}"
+}
+
+test "an echo of an older value does not undo newer typing" {
+    let b = bench(FIELD)
+    b.click(20.0, 20.0)
+    b.write("ab")
+    b.commit("[\"p\",1,{\"s\":1,\"on\":28,\"val\":\"a\",\"ve\":1}]")
+    assert b.val(1) == "ab" && b.caret() == 2
+    b.write("c")
+    assert b.val(1) == "abc"
+    // The answer to the newest edit wins, even when it is not what was typed.
+    b.commit("[\"p\",1,{\"s\":1,\"on\":28,\"val\":\"ABC\",\"ve\":3}]")
+    assert b.val(1) == "ABC" && b.caret() == 3
+}
+
+test "the same value keeps the caret, a rewritten one keeps its place" {
+    let b = bench(FIELD)
+    b.click(20.0, 20.0)
+    b.write("abcd")
+    b.key(.Left)
+    b.key(.Left)
+    b.commit("[\"p\",1,{\"s\":1,\"on\":28,\"val\":\"abcd\",\"ve\":4}]")
+    assert b.caret() == 2
+    b.commit("[\"p\",1,{\"s\":1,\"on\":28,\"val\":\"ABCD\",\"ve\":4}]")
+    assert b.caret() == 2
+    b.write("x")
+    assert b.val(1) == "ABxCD"
+    b.commit("[\"p\",1,{\"s\":1,\"on\":28,\"val\":\"\",\"ve\":5}]")
+    b.write("y")
+    assert b.val(1) == "y"
+}
+
+test "an empty field shows its placeholder in a muted text color" {
+    let b = bench(FIELD)
+    let id = focus_key(Node { id: 1, tag: .Input })
+    let i = b.w.slab.v.decl.find(id) ?? 0
+    let c = b.w.slab.v.decl.style_of(i.to_u64()).color ?? ui.Color.clear()
+    b.click(20.0, 20.0)
+    b.write("a")
+    let j = b.w.slab.v.decl.find(id) ?? 0
+    let full = b.w.slab.v.decl.style_of(j.to_u64()).color ?? ui.Color.clear()
+    // Half strength, already blended with what is behind it where that is known.
+    assert full.a > 0.99 && (c.a < 0.8 || (c.r - full.r).abs() > 0.2)
+}
+
+test "window keys have DOM names" {
+    let b = bench(BTN)
+    b.key(.Space)
+    b.key(.Left)
+    b.key(.Escape)
+    b.chord(.Char { ch: 'f' }, ui.Mods { cmd: true, shift: true })
+    b.write("/7")
+    assert b.said() == "key,key: ,mods:{}|key,key:ArrowLeft,mods:{}|key,key:Escape,mods:{}|key,key:F,mods:{ctrl:true,shift:true}|key,key:/,mods:{}|key,key:7,mods:{}"
+}
+
+test "space and enter press the focused button and go no further" {
+    let b = bench(BTN)
+    b.key(.Tab)
+    b.key(.Space)
+    b.key(.Enter)
+    assert b.said() == "click,id:1|click,id:1"
+    b.key(.Left)
+    assert b.said() == "key,key:ArrowLeft,mods:{}"
+}
+
+test "space after clicking a plain box is a window key" {
+    let b = bench("[\"s\",1,{\"w\":100,\"h\":40}],[\"n\",1,\"box\",{\"s\":1,\"on\":1}],[\"a\",0,1]")
+    b.click(20.0, 20.0)
+    b.key(.Space)
+    assert b.said() == "click,id:1|key,key: ,mods:{}"
+}
+
+test "tab visits buttons and fields, and skips clickable boxes and sliders" {
+    let b = bench("[\"s\",1,{\"w\":100,\"h\":40}],[\"n\",1,\"button\",{\"s\":1,\"on\":17}],[\"n\",2,\"box\",{\"s\":1,\"on\":1}],[\"n\",3,\"box\",{\"s\":1,\"on\":2}],[\"n\",4,\"input\",{\"s\":1,\"on\":28}],[\"a\",0,1],[\"a\",0,2],[\"a\",0,3],[\"a\",0,4]")
+    b.key(.Tab)
+    assert b.said() == "focus,id:1"
+    b.key(.Tab)
+    assert b.said() == "blur,id:1|focus,id:4"
+    b.write("q")
+    assert b.said() == "change,id:4,v:q,n:1"
+    b.chord(.Tab, ui.Mods { shift: true })
+    assert b.said() == "blur,id:4|focus,id:1"
+}
+
+test "the hand cursor covers a cursor-pointer node and its children, the beam a field" {
+    let b = bench("[\"s\",1,{\"w\":100,\"h\":40,\"cur\":\"pointer\"}],[\"s\",2,{\"w\":50,\"h\":20}],[\"n\",1,\"button\",{\"s\":1,\"on\":1}],[\"n\",2,\"button\",{\"s\":2,\"on\":1}],[\"n\",3,\"button\",{\"s\":2,\"on\":1}],[\"n\",4,\"input\",{\"s\":2,\"on\":28}],[\"a\",1,2],[\"a\",0,1],[\"a\",0,3],[\"a\",0,4]")
+    let d = b.w.slab.v.decl
+    assert ui.engine.cursor_over(d, node_key(1)) is .Pointer
+    assert ui.engine.cursor_over(d, node_key(2)) is .Pointer
+    assert ui.engine.cursor_over(d, node_key(3)) is .Default
+    assert ui.engine.cursor_over(d, focus_key(Node { id: 4, tag: .Input })) is .Text
+}
+
+test "the text of a tall field is centred and one line high" {
+    let b = bench(FIELD)
+    let i = b.w.slab.v.decl.find(focus_key(Node { id: 1, tag: .Input })) ?? 0
+    let pad = b.w.slab.v.decl.style_of(i.to_u64()).pad
+    assert pad.top == pad.bottom && pad.top > 5.0 && pad.left == 12.0
+}

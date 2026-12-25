@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Caps every bun run, see scripts/cap.
+d="$(cd "$(dirname "$0")" && pwd)"; real=$(PATH="${PATH//$d:/}" command -v bun)
+exec "$d/../cap" "${NC_CAP:-1G}" "$real" "$@"

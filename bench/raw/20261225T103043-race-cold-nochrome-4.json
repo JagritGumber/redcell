@@ -1,0 +1,36 @@
+{
+ "kind": "race-cold",
+ "app": "nochrome",
+ "n": 4,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 3.66,
+  "availableMb": 8325,
+  "swapUsedMb": 10828,
+  "busy": 0.033
+ },
+ "after": {
+  "load1": 3.66,
+  "availableMb": 8475,
+  "swapUsedMb": 10800
+ },
+ "noisy": false,
+ "marks": {
+  "window": 487.85,
+  "content": 487.85,
+  "settled": 653.65,
+  "captures": 86,
+  "longestGapMs": 23.568
+ },
+ "cache": {
+  "beforeKb": 0,
+  "afterKb": 0
+ }
+}

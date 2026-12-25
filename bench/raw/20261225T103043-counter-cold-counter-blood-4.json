@@ -1,0 +1,36 @@
+{
+ "kind": "counter-cold",
+ "app": "counter-blood",
+ "n": 4,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 1.17,
+  "availableMb": 7437,
+  "swapUsedMb": 7836,
+  "busy": 0.026
+ },
+ "after": {
+  "load1": 1.17,
+  "availableMb": 7434,
+  "swapUsedMb": 7836
+ },
+ "noisy": false,
+ "marks": {
+  "window": 121.35,
+  "content": 121.35,
+  "settled": 121.35,
+  "captures": 53,
+  "longestGapMs": 17.436
+ },
+ "cache": {
+  "beforeKb": 5824,
+  "afterKb": 0
+ }
+}

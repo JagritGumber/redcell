@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# All tests. The TypeScript suites run side by side; the Blood suite holds the build lock.
+cd "$(dirname "$0")/.."; source scripts/env.sh; L=.cache/test; mkdir -p $L; rm -f $L/*; pids=()
+run() { local n=$1; shift; ( "$@" >"$L/$n.log" 2>&1; echo $? >"$L/$n.rc" ) & pids+=($!); }
+for p in react-blood tailwind audio dev; do run $p bun test packages/$p; done
+run player bun test apps/player; run types bunx tsc --noEmit -p .
+run host bash -c 'cd native && ../scripts/heavy blood test host'
+wait "${pids[@]}"; pids=()
+# Hostile input against the release host, alone, each host in its own 1 GB scope.
+[ -x dist/kiln/host ] && { run hostile env NC_TIMEOUT=240 scripts/cap 3G bun tests/break/bridge/cases.ts; wait "${pids[@]}"; pids=()
+  run hostile-react bun test --timeout 60000 tests/break/bridge; wait "${pids[@]}"; }
+bad=0
+for f in $L/*.rc; do n=$(basename $f .rc); rc=$(cat $f); [ $rc = 0 ] || bad=1
+  printf '%-12s %s  %s\n' $n "$([ $rc = 0 ] && echo ok || echo FAILED)" "$(grep -E '^ *[0-9]+ (pass|fail)$|passed|error TS|^[0-9]+ failed$' $L/$n.log | tr -s ' \n' ' ' | cut -c1-120)"; done
+exit $bad

@@ -1,0 +1,158 @@
+/// Shared types for the generic host. Mirrors packages/protocol/src/index.ts; see docs/CONTRACT.md.
+namespace host
+
+@derive(Copy, Eq, Show) pub enum Tag { Box, Text, Button, Input, Img, Svg }
+
+@derive(Copy, Eq, Show) pub enum Dir { Block, Row, Col, Grid }
+@derive(Copy, Eq, Show) pub enum Cross { Unset, Start, Center, End, Baseline, Stretch }
+@derive(Copy, Eq, Show) pub enum Main { Start, Center, End, Between, Around, Evenly }
+
+/// `t r b l` in points.
+@derive(Copy, Eq, Show) pub struct Edges { pub t: f32 = 0.0, pub r: f32 = 0.0, pub b: f32 = 0.0, pub l: f32 = 0.0 }
+
+/// Paint overrides for hover, active, focus and group-hover. Colors are 0xRRGGBBAA.
+@derive(Copy, Eq, Show)
+pub struct StatePaint {
+    pub bg: Option<u32> = .None
+    pub fg: Option<u32> = .None
+    pub bc: Option<u32> = .None
+    pub op: Option<f32> = .None
+}
+
+/// One resolved class list (`s` op). `.None` means not set, so inheritance and defaults apply.
+@derive(Copy)
+pub struct Spec {
+    pub d: Dir = .Block
+    pub cols: u32 = 0
+    pub gx: f32 = 0.0
+    pub gy: f32 = 0.0
+    pub ai: Cross = .Unset
+    pub self_: Cross = .Unset
+    pub jc: Main = .Start
+    pub p: Option<Edges> = .None
+    pub m: Edges = Edges {}
+    pub grow: bool = false
+    pub shrink: bool = true
+    pub hide: bool = false
+    pub w: Option<f32> = .None
+    pub h: Option<f32> = .None
+    pub wp: Option<f32> = .None
+    pub hp: Option<f32> = .None
+    pub minw: f32 = 0.0
+    pub maxw: f32 = 0.0
+    pub minh: f32 = 0.0
+    pub maxh: f32 = 0.0
+    pub sq: bool = false
+    pub rel: bool = false
+    pub abs: bool = false
+    pub t: Option<f32> = .None
+    pub r_: Option<f32> = .None
+    pub b: Option<f32> = .None
+    pub l: Option<f32> = .None
+    pub z: i64 = 0
+    pub clip: bool = false
+    pub scroll_y: bool = false
+    pub bg: Option<u32> = .None
+    pub fg: Option<u32> = .None
+    pub grad_from: Option<u32> = .None
+    pub grad_to: u32 = 0
+    pub grad_down: bool = false
+    pub bw: f32 = 0.0
+    pub bc: Option<u32> = .None
+    pub r: f32 = 0.0
+    pub op: f32 = 1.0
+    pub sh_b: f32 = 0.0
+    pub sh_y: f32 = 0.0
+    pub sh_a: f32 = 0.0
+    pub fs: Option<f32> = .None
+    pub lh: Option<f32> = .None
+    pub fw: Option<u32> = .None
+    /// `.Some(true)` is the display family, `.Some(false)` the sans family.
+    pub display: Option<bool> = .None
+    pub ta: Option<ui.TextAlign> = .None
+    pub trunc: bool = false
+    pub clamp: u32 = 0
+    pub tab: Option<bool> = .None
+    pub ls: Option<f32> = .None
+    pub up: Option<bool> = .None
+    pub hover: Option<StatePaint> = .None
+    pub active: Option<StatePaint> = .None
+    pub focus: Option<StatePaint> = .None
+    pub ghover: Option<StatePaint> = .None
+    pub group: bool = false
+    pub pointer: bool = false
+    pub tr_ms: f32 = 0.0
+    pub start_op: Option<f32> = .None
+    pub start_y: f32 = 0.0
+}
+
+pub const ON_CLICK: u32 = 1
+pub const ON_POINTER: u32 = 2
+pub const ON_CHANGE: u32 = 4
+pub const ON_SUBMIT: u32 = 8
+pub const ON_FOCUS: u32 = 16
+pub const ON_KEY: u32 = 32
+pub const ON_DBL: u32 = 64
+
+/// One element or text leaf. `text` holds a `#text` string; `val` an input's value.
+pub struct Node {
+    pub id: u32
+    pub tag: Tag
+    pub parent: u32 = 0
+    pub kids: Vec<u32> = []
+    pub style: u32 = 0
+    pub on: u32 = 0
+    pub text: str = ""
+    pub src: str = ""
+    pub svg: str = ""
+    pub val: str = ""
+    /// How often the user edited this field. A `val` from Bun that has not seen the last edit is stale.
+    pub edits: u64 = 0
+    /// On decoded props only: the last edit Bun had seen when it wrote `val`.
+    pub seen: u64 = 0
+    pub ph: str = ""
+    pub label: str = ""
+    /// Names the thing this node shows. See "Motion" in README.md.
+    pub k: str = ""
+    pub dis: bool = false
+    pub wp: Option<f32> = .None
+    pub hp: Option<f32> = .None
+}
+
+/// The retained tree. Node 0 is the root; it always exists.
+pub struct Tree {
+    pub nodes: Map<u32, Node>
+    pub styles: Map<u32, Spec>
+    pub seq: u64 = 0
+    /// Bytes of text, values and documents held by `nodes`; see `MAX_TREE_BYTES`.
+    pub bytes: u64 = 0
+}
+
+/// What one window may hold. Far above any real page; past them an op is refused with `err`, because
+/// a runaway app must not take the machine's memory with it.
+pub const MAX_NODES: u64 = 100_000
+pub const MAX_STYLES: u64 = 65_536
+pub const MAX_TREE_BYTES: u64 = 4_194_304
+/// Longest line from Bun. The rest of a longer one is thrown away as it arrives.
+pub const MAX_LINE: u64 = 67_108_864
+/// Largest picture file. Devices and pipes are refused whatever their size.
+pub const MAX_PICTURE_FILE: u64 = 67_108_864
+/// Elements nested deeper than this are not drawn: layout recurses, and the stack is finite.
+pub const MAX_DEPTH: u32 = 512
+
+@derive(Copy, Eq, Show) pub enum Phase { Down, Move, Up, Cancel }
+
+/// Everything the window can tell the host loop.
+pub enum Msg {
+    Readable
+    Click(u32)
+    Dbl(u32)
+    Pointer { id: u32, ph: Phase, x: f32, y: f32, w: f32, h: f32 }
+    Change { id: u32, v: str }
+    Submit(u32)
+    Focus(u32)
+    Blur(u32)
+    Key { key: str, mods: ui.Mods }
+    Resize { w: f32, h: f32 }
+    Closed
+}

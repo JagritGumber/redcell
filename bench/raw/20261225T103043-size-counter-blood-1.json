@@ -1,0 +1,33 @@
+{
+ "kind": "size",
+ "app": "counter-blood",
+ "n": 1,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "bytes": 6144870,
+ "mediaBytes": 0,
+ "files": 3,
+ "zstdBytes": 2057738,
+ "zstdLevel": 19,
+ "parts": [
+  {
+   "part": "dist/nochrome-counter-blood/lib/libwgpu_native.so",
+   "bytes": 4650960
+  },
+  {
+   "part": "dist/nochrome-counter-blood/counter",
+   "bytes": 1493824
+  },
+  {
+   "part": "dist/nochrome-counter-blood/run.sh",
+   "bytes": 86
+  }
+ ],
+ "systemPackages": []
+}

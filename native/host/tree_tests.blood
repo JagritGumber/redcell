@@ -1,0 +1,232 @@
+namespace host
+
+/// A tree with the asks and events its lines produced.
+priv struct Rig { t: Tree, asks: Asks = Asks {}, out: std.bytes.Bytes, seq: u64 = 0 }
+
+priv fn rig() -> Rig { Rig { t: Tree.new(.None), out: std.bytes.Bytes.new() } }
+
+/// Applies `ops` as the next commit and returns the events it caused.
+priv fn run(mut r: Rig, ops: str) -> str {
+    r.seq += 1
+    line(mut r, "{\"seq\":${r.seq},\"ops\":[$ops]}")
+}
+
+priv fn line(mut r: Rig, text: str) -> str {
+    r.out.clear()
+    r.t.apply(mut r.asks, text, mut r.out)
+    r.out.to_str() ?? "not utf-8"
+}
+
+priv fn kids(r: Rig, id: u32) -> str {
+    let s: str = ""
+    let .Some(n) = r.t.nodes.get_view(id) else { return "gone" }
+    for k in n.kids { s.push("$k ") }
+    s
+}
+
+/// Every link must agree in both directions.
+priv fn check_links(r: Rig) {
+    let linked: u64 = 0
+    let placed: u64 = 0
+    for n in r.t.nodes.values_view() {
+        for k in n.kids {
+            linked += 1
+            let .Some(c) = r.t.nodes.get_view(k) else { assert false; return }
+            assert c.parent == n.id
+        }
+        if n.id != 0 && n.parent != UNPLACED { placed += 1 }
+    }
+    assert linked == placed
+}
+
+test "ops: create, text, append, insert, props" {
+    let r = rig()
+    assert run(mut r, r#"["s",1,{"w":5}],["n",1,"box",{"s":1,"on":3,"label":"L","dis":1,"wp":50,"k":"x","zzz":[]}],["t",2,"hi"],["t",3,"yo"],["a",1,3],["i",1,2,3],["a",0,1]"#) == ""
+    assert kids(r, 0) == "1 " && kids(r, 1) == "2 3 "
+    let n = r.t.nodes.get(1)?
+    assert n.style == 1 && n.on == 3 && n.label == "L" && n.dis && n.wp == .Some(50.0)
+    assert r.t.styles.get(1)?.w == .Some(5.0)
+    assert run(mut r, r#"["p",1,{"on":1}],["t",2,"new \u00e9\n"]"#) == ""
+    let p = r.t.nodes.get(1)?
+    assert p.style == 0 && p.on == 1 && p.label == "" && !p.dis && p.wp is .None && kids(r, 1) == "2 3 "
+    assert r.t.nodes.get(2)?.text == "new é\n"
+    assert r.t.seq == 2 && r.asks.seq == .Some(2)
+    check_links(r)
+}
+
+test "ops: moving detaches first" {
+    let r = rig()
+    let _ = run(mut r, r#"["n",1,"box",{}],["n",2,"box",{}],["n",3,"box",{}],["n",4,"box",{}],["a",0,1],["a",1,2],["a",1,3],["a",1,4]"#)
+    assert run(mut r, r#"["a",1,2]"#) == "" && kids(r, 1) == "3 4 2 "
+    assert run(mut r, r#"["i",1,2,3]"#) == "" && kids(r, 1) == "2 3 4 "
+    assert run(mut r, r#"["i",1,3,3]"#) == "" && kids(r, 1) == "2 3 4 "
+    assert run(mut r, r#"["a",0,3]"#) == "" && kids(r, 1) == "2 4 " && kids(r, 0) == "1 3 "
+    assert run(mut r, r#"["i",3,1,3]"#) != ""
+    assert run(mut r, r#"["a",3,1]"#) == "" && kids(r, 0) == "3 " && kids(r, 3) == "1 "
+    check_links(r)
+}
+
+test "ops: removal frees the whole subtree" {
+    let r = rig()
+    let _ = run(mut r, r#"["n",1,"box",{}],["n",2,"box",{}],["n",3,"img",{"src":"/a"}],["t",4,"x"],["n",5,"box",{}],["a",2,3],["a",2,4],["a",1,2],["a",1,5],["a",0,1]"#)
+    assert run(mut r, r#"["r",1,2]"#) == ""
+    assert kids(r, 1) == "5 " && r.t.nodes.len() == 3
+    assert run(mut r, r#"["r",0,1]"#) == "" && r.t.nodes.len() == 1
+    check_links(r)
+}
+
+test "bad ops are reported, skipped, and the rest apply" {
+    let r = rig()
+    let _ = run(mut r, r#"["n",1,"box",{}],["n",2,"box",{}],["t",3,"x"],["a",0,1],["a",1,2],["a",1,3]"#)
+    for op in [
+        r#"["a",9,1]"#, r#"["a",1,9]"#, r#"["i",1,2,9]"#, r#"["i",0,2,3]"#, r#"["r",0,2]"#, r#"["r",0,9]"#,
+        r#"["r",0,0]"#, r#"["a",1,0]"#, r#"["a",2,1]"#, r#"["a",1,1]"#, r#"["a",3,2]"#, r#"["n",1,"box",{}]"#,
+        r#"["n",0,"box",{}]"#, r#"["n",4294967295,"box",{}]"#, r#"["n",10,"video",{}]"#, r#"["n",10]"#,
+        r#"["n",-1,"box",{}]"#, r#"["n",1.5,"box",{}]"#, r#"["n",99999999999,"box",{}]"#, r#"["n",10,"box",{"s":"a"}]"#,
+        r#"["n",10,"box",[]]"#, r#"["p",9,{}]"#, r#"["p",1,{"src":1}]"#, r#"["p",1]"#, r#"["t",1,"x"]"#, r#"["t",11,5]"#,
+        r#"["s",1,{"bg":"red"}]"#, r#"["s",4294967295,{}]"#, r#"["title"]"#, r#"["focus",9]"#, r#"["zap"]"#, "[]", "[1]",
+        "5", "null", "{}",
+    ] {
+        let said = run(mut r, "$op,[\"t\",3,\"after ${r.seq}\"]")
+        assert said.starts_with("{\"e\":\"err\",\"msg\":\"seq ")
+        assert said.lines().len() == 1
+        assert r.t.nodes.get(3)?.text == "after ${r.seq - 1}"
+        assert r.t.nodes.len() == 4 && kids(r, 0) == "1 " && kids(r, 1) == "2 3 "
+        check_links(r)
+    }
+}
+
+test "a line that is not valid JSON changes nothing" {
+    let r = rig()
+    let _ = run(mut r, r#"["n",1,"box",{}],["a",0,1]"#)
+    for text in [
+        "", "{", "nope", "[]", "{}", r#"{"seq":5}"#, r#"{"ops":[]}"#, r#"{"seq":5,"ops":{}}"#, r#"{"seq":-1,"ops":[]}"#,
+        r#"{"seq":5,"ops":[["r",0,1]"#, r#"{"seq":5,"ops":[["r",0,1],]}"#, r#"{"seq":5,"ops":[["r",0,1]]} x"#,
+        r#"{"seq":5,"ops":[["r",0,1],["title","\x"]]}"#, "{\"seq\":5,\"ops\":[[\"r\",0,1],[\"title\",\"\u{1}\"]]}",
+    ] {
+        assert line(mut r, text).starts_with("{\"e\":\"err\"")
+        assert r.t.nodes.len() == 2 && r.t.seq == 1
+    }
+    let bad: Vec<u8> = std.bytes.of_str(r#"{"seq":5,"ops":[["t",7,"??"]]}"#)
+    let at = std.bytes.find_byte(bad, 0, bad.len(), '?')
+    bad[at] = 0xFF
+    r.out.clear()
+    r.t.apply(mut r.asks, bad, mut r.out)
+    assert r.out.len() > 0 && r.t.nodes.len() == 2
+}
+
+test "many bad ops give a short report" {
+    let r = rig()
+    let ops: str = r#"["zap"]"#
+    for _i in 0..99u64 { ops.push(r#",["zap"]"#) }
+    let said = run(mut r, ops)
+    assert said.lines().len() == 9 && said.contains("92 more ops refused")
+}
+
+test "asks: title, focus, quit" {
+    let r = rig()
+    assert run(mut r, r#"["title","T \u266b"],["n",1,"input",{"val":"v","ph":"p"}],["a",0,1],["focus",1],["quit"]"#) == ""
+    assert r.asks.title == .Some("T ♫") && r.asks.focus == .Some(1) && r.asks.quit
+    assert r.t.nodes.get(1)?.val == "v" && r.t.nodes.get(1)?.ph == "p"
+}
+
+test "a value written before the last edit does not undo typing" {
+    let r = rig()
+    let _ = run(mut r, r#"["n",1,"input",{"val":"a"}],["a",0,1]"#)
+    let nodes = r.t.nodes.values_view_mut()
+    nodes[1].val = "abc"
+    nodes[1].edits = 2
+    assert run(mut r, r#"["p",1,{"val":"ab","ve":1,"ph":"p"}]"#) == ""
+    assert r.t.nodes.get(1)?.val == "abc" && r.t.nodes.get(1)?.ph == "p"
+    assert run(mut r, r#"["p",1,{"val":"ABC","ve":2}]"#) == "" && r.t.nodes.get(1)?.val == "ABC"
+    assert r.t.nodes.get(1)?.edits == 2
+}
+
+test "the root carries the window background" {
+    let t = Tree.new(.Some(0x112233FF))
+    assert t.styles.get(t.nodes.get(0)?.style)?.bg == .Some(0x112233FF)
+}
+
+test "deep trees: 20000 levels build, move and free without recursion" {
+    let n: u64 = 20000
+    let ops: str = r#"["n",1,"box",{}]"#
+    // Bottom up, the order React uses: each new parent takes the finished subtree.
+    for i in 2..=n { ops.push(",[\"n\",$i,\"box\",{}],[\"a\",$i,${i - 1}]") }
+    ops.push(",[\"a\",0,$n]")
+    let r = rig()
+    assert run(mut r, ops) == "" && r.t.nodes.len() == n + 1
+    assert run(mut r, "[\"a\",1,$n]") != ""
+    assert run(mut r, "[\"r\",0,$n]") == "" && r.t.nodes.len() == 1
+}
+
+/// A commit creating `n` rows under one list, each with a text leaf, as React would send it.
+priv fn rows(n: u64) -> str {
+    let s: str = "{\"seq\":1,\"ops\":[[\"s\",1,{\"d\":\"row\",\"gap\":8}],[\"n\",1,\"box\",{\"s\":1}]"
+    for i in 0..n {
+        let id = 2 + i * 2
+        s.push(",[\"n\",$id,\"box\",{\"s\":1,\"on\":1,\"label\":\"Row number $i\"}],[\"t\",${id + 1},\"Row number $i\"],[\"a\",$id,${id + 1}],[\"a\",1,$id]")
+    }
+    s.push(",[\"a\",0,1]]}")
+    s
+}
+
+priv fn time_rows(n: u64) -> u64 needs { std.sys.Clock, std.sys.Stdio } {
+    let text = rows(n)
+    let best = std.u64.MAX
+    for _i in 0..5u64 {
+        let r = rig()
+        let a = std.sys.Clock.now()
+        let said = line(mut r, text)
+        let took = std.sys.Clock.now() - a
+        assert said == "" && r.t.nodes.len() == n * 2 + 2
+        if took < best { best = took }
+    }
+    std.sys.Stdio.eprintln("${n * 2} nodes, ${text.len()} bytes: ${best / 1000} us")
+    best
+}
+
+test "large commit: time grows with size, not its square" {
+    provide { std.sys.Host } {
+        let small = time_rows(2500)
+        let large = time_rows(20000)
+        assert large < small * 24
+    }
+}
+
+test "large list: clearing and reversing stay fast" {
+    let r = rig()
+    let _ = line(mut r, rows(5000))
+    let ops: str = "[\"title\",\"\"]"
+    for i in 0..5000u64 { ops.push(",[\"r\",1,${2 + i * 2}]") }
+    assert run(mut r, ops) == "" && r.t.nodes.len() == 2
+}
+
+test "limits: text is counted, given back, and refused past the budget" {
+    let r = rig()
+    let _ = run(mut r, r#"["n",1,"box",{"label":"abc"}],["t",2,"hello"],["a",1,2],["a",0,1]"#)
+    assert r.t.bytes == 8
+    assert run(mut r, r#"["t",2,"hi"],["p",1,{"label":"abcdef"}]"#) == "" && r.t.bytes == 8
+    // Typing changes a value behind the count's back; removing must not go below nothing.
+    assert run(mut r, r#"["n",3,"input",{"val":"ab"}],["a",0,3]"#) == "" && r.t.bytes == 10
+    let at = r.t.nodes.index_of_opt(3) ?? 0
+    let all = r.t.nodes.values_view_mut()
+    all[at].val = "typed much more than was sent"
+    assert run(mut r, r#"["r",0,3],["r",0,1]"#) == "" && r.t.bytes == 0 && r.t.nodes.len() == 1
+    r.t.bytes = MAX_TREE_BYTES - 3
+    assert run(mut r, r#"["t",4,"four"],["t",5,"abc"]"#).contains("too much text")
+    assert !r.t.nodes.contains(4) && r.t.nodes.get(5)?.text == "abc" && r.t.bytes == MAX_TREE_BYTES
+    assert run(mut r, r#"["t",5,"abcd"]"#).contains("too much text") && r.t.nodes.get(5)?.text == "abc"
+    assert run(mut r, r#"["t",5,""]"#) == "" && r.t.bytes == MAX_TREE_BYTES - 3
+}
+
+test "limits: nodes and styles" {
+    let r = rig()
+    for i in 1..MAX_NODES.to_u32() + 1 { r.t.nodes.insert(i, Node { id: i, tag: .Box, parent: UNPLACED }) }
+    let more = MAX_NODES + 1
+    assert run(mut r, "[\"n\",$more,\"box\",{}]").contains("nodes") && run(mut r, "[\"t\",$more,\"x\"]").contains("nodes")
+    assert run(mut r, r#"["r",0,1],["p",2,{"label":"x"}]"#) != "" && r.t.nodes.get(2)?.label == "x"
+    for i in 1..MAX_STYLES.to_u32() + 1 { r.t.styles.insert(i, Spec {}) }
+    let over = MAX_STYLES + 1
+    assert run(mut r, "[\"s\",$over,{}]").contains("styles")
+    assert run(mut r, r#"["s",1,{"w":5}]"#) == "" && r.t.styles.get(1)?.w == .Some(5.0)
+}

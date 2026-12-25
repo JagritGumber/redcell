@@ -1,0 +1,20 @@
+/* The one source of truth for design tokens. `src/theme.ts` parses it for the Blood host, and the
+   comparison builds import it into real Tailwind after `@import "tailwindcss"`.
+   Colors: hex or oklch(). Also read: --font-sans/--font-display, --radius-*, --text-*. */
+@theme {
+  --color-paper: #F4EBDD;
+  --color-paper-2: #EADDC8;
+  --color-paper-3: #DDCBB0;
+  --color-ink: #2B1A12;
+  --color-ink-2: #6B5344;
+  --color-ink-3: #9A8371;
+  --color-clay: #C8451B;
+  --color-clay-2: #A93612;
+  --color-sun: #E9A23B;
+  --color-oxblood: #4A1712;
+  --color-ember: #2A0F0B;
+  --color-cream: #FFF8EC;
+
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", var(--font-sans);
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@nochrome/tailwind",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./theme.css"
+  },
+  "scripts": {
+    "gen": "bun scripts/gen.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@nochrome/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "tailwindcss": "4.3.5"
+  }
+}

@@ -1,0 +1,7 @@
+/// `pkg/ui` is a workspace member, not a `.Blood` dependency: Blood refuses external packages
+/// whose C headers live outside the package, and ours come from vendor/wgpu.
+/// `pkg/` is copied from the pinned Blood checkout by scripts/sync-pkg.
+Workspace {
+    toolchain: "0.0.22"
+    members: ["host", "spike", "counter", "pkg/color", "pkg/xml", "pkg/image", "pkg/svg", "pkg/abi", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens"]
+}

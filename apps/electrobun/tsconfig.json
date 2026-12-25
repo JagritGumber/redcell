@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "electrobun": ["./.hutch/devkit/api/config/ElectrobunConfig.ts"],
+      "electrobun/view": ["./.hutch/devkit/api/browser/index.ts"],
+      "electrobun/main/*": ["./.hutch/devkit/api/sdks/main/entries/*.ts"]
+    }
+  },
+  "include": ["src", "counter", "scripts", "*.ts"]
+}

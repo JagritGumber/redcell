@@ -1,0 +1,53 @@
+--- a/pkg/ui/app/runner.blood	2026-12-25 12:38:23.105347000 +0530
++++ b/pkg/ui/app/runner.blood	2026-12-25 12:54:32.503180251 +0530
+@@ -374,6 +374,7 @@
+     priv shell_cmd_floor: u64 = 0u64
+     priv shell_input: ui.engine.InputDriver = ui.engine.InputDriver.idle()
+     priv shell_dirty: bool = false
++    priv quiet_pending: ui.engine.FrameKind = .Idle
+     priv post_route: bool = false
+     priv quit_fired: bool = false
+     priv shell_then_step: bool = false
+@@ -2473,14 +2474,29 @@
+ pub fn Runner.begin_on_any<WinId, Msg>(mut r: ui.app.Runner<WinId, Msg>, slot: Option<u64>) -> ui.Cmds<Msg> {
+     r.shell_dirty = true
+     match slot {
+-        .Some(ix) => r.begin_on(ix)
++        .Some(ix) => {
++            r.quiet_pending = r.live[ix].session.scene.pending
++            let sink = r.begin_on(ix)
++            sink.quiet = false
++            sink
++        }
+         .None => r.begin_windowless_on()
+     }
+ }
+ 
+ pub fn Runner.end_on_any<WinId: std.Copy, Msg>(mut r: ui.app.Runner<WinId, Msg>, slot: Option<u64>, move sink: ui.Cmds<Msg>) -> ui.app.TurnPump<Msg> needs { ui.WindowHost } {
+     match slot {
+-        .Some(ix) => r.end_on_pump(ix, move sink)
++        .Some(ix) => {
++            let q = move sink
++            let quiet = q.quiet && q.is_empty() && r.phase is .Shell
++            q.quiet = false
++            if !quiet { return r.end_on_pump(ix, move q) }
++            // nochrome: a timer or fd message that changed nothing costs no draw and no frame.
++            r.live[ix].session.queue_cmds(move q)
++            r.live[ix].session.scene.pending = r.quiet_pending
++            commit_inflight_shell(mut r)
++            advance_shell(mut r)
++        }
+         .None => r.end_windowless_on(move sink)
+     }
+ }
+--- a/pkg/ui/app.blood	2026-12-25 12:38:23.105635272 +0530
++++ b/pkg/ui/app.blood	2026-12-25 12:38:23.106107023 +0530
+@@ -45,6 +45,8 @@
+ /// zero-allocation steady-state frames for single and multi-effect batches.
+ pub struct Cmds<Msg> {
+     priv items: Vec<ui.Effect<Msg>> = []
++    /// nochrome: set by `on` when the message changed nothing that is drawn.
++    pub quiet: bool = false
+ }
+ 
+ /// Create an empty command sink without allocating.

@@ -1,0 +1,2 @@
+{ "compilerOptions": { "target": "esnext", "module": "esnext", "moduleResolution": "bundler", "jsx": "react-jsx", "strict": true, "noEmit": true, "skipLibCheck": true, "types": ["bun"], "allowImportingTsExtensions": true, "noUncheckedIndexedAccess": true },
+  "exclude": ["node_modules", "vendor", "native", "dist", ".cache", "apps/electrobun", "apps/electron"] }

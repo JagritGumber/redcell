@@ -1,0 +1,37 @@
+{
+ "kind": "size",
+ "app": "counter-nochrome",
+ "n": 1,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "bytes": 92026926,
+ "mediaBytes": 0,
+ "files": 4,
+ "zstdBytes": 32919604,
+ "zstdLevel": 19,
+ "parts": [
+  {
+   "part": "dist/nochrome-counter/counter",
+   "bytes": 84231368
+  },
+  {
+   "part": "dist/nochrome-counter/lib/libwgpu_native.so",
+   "bytes": 4650960
+  },
+  {
+   "part": "dist/nochrome-counter/host",
+   "bytes": 3144512
+  },
+  {
+   "part": "dist/nochrome-counter/run.sh",
+   "bytes": 86
+  }
+ ],
+ "systemPackages": []
+}

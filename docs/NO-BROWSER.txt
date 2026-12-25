@@ -1,0 +1,67 @@
+Release build of Kiln playing on a real Hyprland desktop, 2026-12-25.
+
+Process tree:
+kiln
+  |-host
+  |-mpv --no-config --idle=yes --no-video --no-terminal --audio-display=no --sid=no --load-scripts=n
+
+kiln: shared libraries mapped (/proc/PID/maps)
+ld.so.cache ld-linux-x86-64.so.2 libc.so.6 libdl.so.2 libm.so.6 libpthread.so.0 
+
+host: shared libraries mapped (/proc/PID/maps)
+ld.so.cache libwgpu_native.so ld-linux-x86-64.so.2 libbrotlicommon.so.1.2.1 libbrotlidec.so.1.2.1 
+libbz2.so.1.0.8 libc.so.6 libdisplay-info.so.0.3.0 libdrm.so.2.134.0 libexpat.so.1.13.1 libffi.so.8.5.1 
+libfontconfig.so.1.17.0 libfreetype.so.6.20.7 libgcc_s.so.1 libglib-2.0.so.0.9000.1 libgraphite2.so.3.3.1 
+libharfbuzz.so.0.61510.0 libm.so.6 libpcre2-8.so.0.16.1 libpng16.so.16.59.0 libSPIRV-Tools.so 
+libstdc++.so.6.0.36 libudev.so.1.7.15 libVkLayer_MESA_device_select.so libvulkan_intel.so 
+libvulkan.so.1.4.363 libwayland-client.so.0.26.0 libX11-xcb.so.1.0.0 libXau.so.6.0.0 libxcb-dri3.so.0.1.0 
+libxcb-keysyms.so.1.0.0 libxcb-present.so.0.0.0 libxcb-randr.so.0.1.0 libxcb-shm.so.0.0.0 libxcb.so.1.1.0 
+libxcb-sync.so.1.0.0 libxcb-xfixes.so.0.0.0 libXdmcp.so.6.0.0 libxkbcommon.so.0.13.2 libxshmfence.so.1.0.0 
+libz.so.1.3.1.zlib-ng libzstd.so.1.5.7 
+
+mpv: shared libraries mapped (/proc/PID/maps)
+ld.so.cache ld-linux-x86-64.so.2 libacl.so.1.2.2400 libaom.so.3.15.3 libarchive.so.13.8.11 libasound.so.2.0.0 
+libass.so.9.4.2 libasyncns.so.0.3.1 libavc1394.so.0.3.0 libavcodec.so.63.24.100 libavdevice.so.63.5.100 
+libavfilter.so.12.8.100 libavformat.so.63.16.100 libavutil.so.61.19.100 libblkid.so.1.1.0 libbluray.so.4.0.0 
+libbrotlicommon.so.1.2.1 libbrotlidec.so.1.2.1 libbrotlienc.so.1.2.1 libbs2b.so.0.0.0 libbsd.so.0.12.2 
+libbz2.so.1.0.8 libcairo.so.2.11806.6 libcdio_cdda.so.2.0.0 libcdio_paranoia.so.2.0.0 libcdio.so.21.0.0 
+libcom_err.so.2.1 libcrypto.so.4 libc.so.6 libcurl.so.4.8.0 libdatrie.so.1.4.1 libdav1d.so.7.0.0 libdb-5.3.so 
+libdbus-1.so.3.38.5 libdisplay-info.so.0.3.0 libdovi.so.3.4.0 libdrm.so.2.134.0 libdvdnav.so.4.4.0 
+libdvdread.so.8.2.0 libEGL.so.1.1.0 libexpat.so.1.13.1 libffi.so.8.5.1 libfftw3.so.3.7.11 libFLAC.so.14.0.0 
+libfontconfig.so.1.17.0 libfreetype.so.6.20.7 libfribidi.so.0.4.0 libgbm.so.1.0.0 libgcc_s.so.1 
+libgdk_pixbuf-2.0.so.0.4400.8 libgio-2.0.so.0.9000.1 libGLdispatch.so.0.0.0 libglib-2.0.so.0.9000.1 
+libglslang-default-resource-limits.so.16.6.0 libglslang.so.16.6.0 libGL.so.1.7.0 libGLX.so.0.0.0 
+libglycin-2.so.0 libgmodule-2.0.so.0.9000.1 libgmp.so.10.5.0 libgnutls.so.30.42.0 libgobject-2.0.so.0.9000.1 
+libgomp.so.1.0.0 libgraphite2.so.3.3.1 libgsm.so.1.0.22 libgssapi_krb5.so.2.2 libharfbuzz.so.0.61510.0 
+libhogweed.so.7.0 libhwy.so.1.4.0 libicudata.so.78.3 libicuuc.so.78.3 libidn2.so.0.4.0 libiec61883.so.0.1.1 
+libjack.so.0.1.0 libjpeg.so.8.3.2 libjxl_cms.so.0.13.0 libjxl.so.0.13.0 libjxl_threads.so.0.13.0 
+libk5crypto.so.3.1 libkeyutils.so.1.10 libkrb5.so.3.3 libkrb5support.so.0.1 liblcms2.so.2.0.20 
+libleancrypto.so.1.9.1 libluajit-5.1.so.2.1.1795119671 liblz4.so.1.11.1 liblzma.so.5.8.4 libmd.so.0.3.0 
+libmodplug.so.1.0.0 libmount.so.1.1.0 libmp3lame.so.0.0.0 libmpg123.so.0.49.4 libm.so.6 libmujs.so 
+libmvec.so.1 libnettle.so.9.0 libnghttp2.so.14.30.0 libnghttp3.so.9.9.1 libngtcp2_crypto_ossl.so.0.3.2 
+libngtcp2.so.16.12.0 libogg.so.0.8.6 libopenal.so.1.25.2 libOpenCL.so.1.0.0 libopencore-amrnb.so.0.0.5 
+libopencore-amrwb.so.0.0.5 libopenjp2.so.2.5.4 libopenmpt.so.0.5.5 libopus.so.0.11.1 libp11-kit.so.0.4.12 
+libpango-1.0.so.0.5800.2 libpangocairo-1.0.so.0.5800.2 libpangoft2-1.0.so.0.5800.2 libpcre2-8.so.0.16.1 
+libpgm-5.3.so.0.0.128 libpipewire-0.3.so.0.1611.0 libpixman-1.so.0.46.4 libplacebo.so.387 libpng16.so.16.59.0 
+libpsl.so.5.3.5 libpulse.so.0.24.3 librav1e.so.0.8.1 libraw1394.so.11.1.0 libresolv.so.2 librom1394.so.0.3.0 
+librsvg-2.so.2.63.4 librubberband.so.3.0.0 libsamplerate.so.0.2.2 libSDL2-2.0.so.0.3200.74 libSDL3.so.0.4.20 
+libseccomp.so.2.6.0 libshaderc_shared.so.1 libsharpyuv.so.0.1.2 libsixel.so.1.0.0 libsnappy.so.1.3.1 
+libsndfile.so.1.0.37 libsndio.so.9.0 libsodium.so.26.4.0 libsoxr.so.0.1.2 libspeex.so.1.5.2 
+libSPIRV-Tools-opt.so libSPIRV-Tools.so libsrt.so.1.5.7 libssh2.so.1.0.1 libssh.so.4.12.0 libssl.so.4 
+libstdc++.so.6.0.36 libSvtAv1Enc.so.4.2.0 libswresample.so.7.6.100 libswscale.so.10.5.100 
+libsystemd.so.0.45.0 libtasn1.so.6.6.5 libthai.so.0.3.2 libtheoradec.so.2.1.1 libtheoraenc.so.2.2.1 
+libuchardet.so.0.0.8 libunibreak.so.7.0.0 libunistring.so.5.2.1 libunwind.so.8.2.0 libv4l2.so.0.0.0 
+libv4lconvert.so.0.0.0 libva-drm.so.2.2400.0 libva.so.2.2400.0 libva-wayland.so.2.2400.0 
+libva-x11.so.2.2400.0 libvdpau.so.1.0.0 libvidstab.so.1.2 libvmaf.so.3.2.0 libvorbisenc.so.2.0.12 
+libvorbisfile.so.3.3.8 libvorbis.so.0.4.9 libvpl.so.2.17 libvpx.so.12.1.0 libvulkan.so.1.4.363 
+libwayland-client.so.0.26.0 libwayland-cursor.so.0.26.0 libwayland-egl.so.1.26.0 libwebpmux.so.3.1.2 
+libwebp.so.7.2.0 libX11.so.6.4.0 libX11-xcb.so.1.0.0 libx264.so.165 libx265.so.217 libXau.so.6.0.0 
+libxcb-dri3.so.0.1.0 libxcb-render.so.0.0.0 libxcb-shape.so.0.0.0 libxcb-shm.so.0.0.0 libxcb.so.1.1.0 
+libxcb-xfixes.so.0.0.0 libXdmcp.so.6.0.0 libXext.so.6.4.0 libXfixes.so.3.1.0 libxkbcommon.so.0.13.2 
+libxml2.so.16.1.4 libXpresent.so.1.0.0 libXrandr.so.2.2.0 libXrender.so.1.3.0 libXss.so.1.0.0 
+libxvidcore.so.4.3 libXv.so.1.0.0 libzimg.so.2.0.0 libzmq.so.5.2.5 libz.so.1.3.1.zlib-ng libzstd.so.1.5.7 
+libpipewire-module-adapter.so libpipewire-module-client-device.so libpipewire-module-client-node.so 
+libpipewire-module-metadata.so libpipewire-module-protocol-native.so libpipewire-module-rt.so 
+libpipewire-module-session-manager.so libpulsecommon-17.0.so libspa-audioconvert.so libspa-dbus.so 
+libspa-journal.so libspa-support.so 
+

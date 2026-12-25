@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Caps every blood run, see scripts/cap.
+d="$(cd "$(dirname "$0")" && pwd)"; real=$(PATH="${PATH//$d:/}" command -v blood)
+exec "$d/../cap" "${NC_CAP:-4G}" "$real" "$@"

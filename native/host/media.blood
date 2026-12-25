@@ -1,0 +1,538 @@
+/// Decoded images, rasterised SVG icons and font registration. Owned by the host media agent.
+///
+/// `sync` works out which pictures the tree needs, draws the icons at once and leaves the rest
+/// waiting: image files, and icons in colours only a hover or a press shows. `step` makes those, a
+/// few per turn, so they never hold up a frame. A picture is
+/// shared by every node that wants the same source, size and colour, and freed when none does.
+namespace host
+
+/// No slot.
+priv const NO_PIC: u32 = 0xFFFF_FFFF
+
+/// Longest side, in points, of a picture whose size is neither styled nor measured.
+priv const BUCKET: f32 = 512.0
+
+/// Longest side of any picture, in pixels.
+priv const MAX_SIDE: f32 = 4096.0
+
+/// After this long `step` starts nothing more. It always does one piece of work: decoding a file or
+/// scaling it, each about 5 ms for a 720 by 720 JPEG.
+priv const STEP_NS: u64 = 3_000_000
+
+priv const WORD: [u8; 12] = b"currentcolor"
+priv const HEX: [u8; 16] = b"0123456789abcdef"
+
+/// Text colour where no ancestor sets one, as in `Ink`.
+priv const DEFAULT_FG: u32 = 0x0000_00FF
+
+/// `Full` is a picture the window had no room for; it is tried again once another is freed.
+@derive(Copy, Eq, Show) pub enum PicState { Free, Wait, Ready, Bad, Full }
+
+/// One picture: a source at a size and, for a tinted SVG, a colour.
+pub struct Pic {
+    pub state: PicState = .Free
+    pub is_svg: bool = false
+    /// A file path, or a whole SVG document.
+    pub src: str = ""
+    pub src_hash: u64 = 0
+    /// Uses `currentColor`.
+    pub tinted: bool = false
+    /// Wanted size in pixels; 0 when not known.
+    pub w: u32 = 0
+    pub h: u32 = 0
+    pub color: u32 = 0
+    pub image: ui.ImageId = ui.ImageId.none()
+    pub users: u32 = 0
+    priv key: u64 = 0
+}
+
+/// What one node wants and what it shows meanwhile: its last picture stays until the new one is ready.
+@derive(Copy)
+pub struct Bind {
+    pub want: u32 = NO_PIC
+    pub shown: u32 = NO_PIC
+    /// Size on screen in pixels, once `measure` has seen it. Used only when the style names none.
+    pub seen_w: u32 = 0
+    pub seen_h: u32 = 0
+    /// The style leaves the size open.
+    pub open: bool = false
+    /// It or an ancestor is hidden: it keeps what it has and asks for nothing new until shown.
+    pub hidden: bool = false
+}
+
+/// A decoded file, kept only while some visible node still wants a size of it.
+priv struct Raw { src: str, px: image.Image }
+
+/// One colour a tinted icon may be asked for.
+@derive(Copy)
+priv struct Tint { node: u32, color: u32, pic: u32, hidden: bool }
+
+pub struct Media {
+    pub scale: f32 = 1.0
+    pub by_node: Map<u32, ui.ImageId>
+    /// Changes whenever any lookup may answer differently, so the window must be declared again.
+    pub rev: u64 = 0
+    by_color: Map<u64, ui.ImageId>
+    pics: Vec<Pic> = []
+    index: Map<u64, u32>
+    binds: Map<u32, Bind>
+    tints: Vec<Tint> = []
+    raw: Option<Raw> = .None
+    /// Uploads nothing uses any more, to be released by whoever holds the window.
+    trash: Vec<ui.ImageId> = []
+    /// Lines for stderr, written by the next `step`.
+    notes: Vec<str> = []
+    /// Hashes of sources already reported.
+    told: Set<u64>
+}
+
+pub fn Media.new() -> Media {
+    Media { by_node: Map.new(), by_color: Map.new(), index: Map.new(), binds: Map.new(), told: Set.new() }
+}
+
+/// The uploaded picture for an `img` or `svg` node, once it is ready.
+@budget(max_heap_allocs: 0)
+pub fn Media.lookup(m: Media, id: u32) -> Option<ui.ImageId> { m.by_node.lookup(id) }
+
+/// The picture of `id` with `currentColor` as `rgba`. Every `fg` the node can take from its own and
+/// its ancestors' states is ready; for another colour, or a picture without `currentColor`, this
+/// answers what `lookup` does.
+@budget(max_heap_allocs: 0)
+pub fn Media.lookup_color(m: Media, id: u32, rgba: u32) -> Option<ui.ImageId> {
+    if m.by_color.lookup(tint_key(id, rgba)) is .Some(image) { return .Some(image) }
+    m.by_node.lookup(id)
+}
+
+/// Whether `step` has something to do.
+@budget(max_heap_allocs: 0)
+pub fn Media.pending(m: Media) -> bool {
+    m.notes.len() > 0 || next_wait(m) is .Some(_)
+}
+
+/// Uploads the icons `t` needs and does not have, queues its image files, and frees what no node
+/// uses. Called by main after a commit is applied and before the next draw.
+pub fn Media.sync(mut m: Media, t: Tree, mut sh: ui.Window) needs { ui.WindowHost, std.sys.Fs } {
+    plan(mut m, t)
+    while next_icon(m) is .Some(i) { make(mut m, i, mut sh) }
+    settle_pics(mut m)
+    empty_trash(mut m, mut sh)
+}
+
+/// Decodes and uploads a few waiting pictures. True if a lookup changed.
+pub fn Media.step(mut m: Media, _t: Tree, mut sh: ui.Window) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio } {
+    let rev = m.rev
+    let from = ui.WindowHost.now_ns()
+    while next_wait(m) is .Some(i) {
+        if !load(mut m, i) { make(mut m, i, mut sh) }
+        if ui.WindowHost.now_ns() - from >= STEP_NS { break }
+    }
+    settle_pics(mut m)
+    empty_trash(mut m, mut sh)
+    for line in m.notes { std.sys.Stdio.eprintln(line) }
+    m.notes.clear()
+    m.rev != rev
+}
+
+/// Takes the real size of pictures whose style leaves it open (`w-full`, grid cells, `flex-1`), so
+/// they are decoded at the size they are shown. Call before `step`, once a frame is out.
+pub fn Media.measure(mut m: Media, t: Tree, scene: ui.Scene<Msg>) {
+    let changed = false
+    for i in 0..m.binds.len() {
+        if !m.binds.values_view()[i].open { continue }
+        if scene.rect_of(node_key(m.binds.keys_view()[i])) is .Some(r) {
+            if see(mut m, i, r.w, r.h) { changed = true }
+        }
+    }
+    if changed {
+        plan(mut m, t)
+        settle_pics(mut m)
+    }
+}
+
+/// Everything main owes this file once per turn, when no commit is waiting to be shown: measures,
+/// decodes a little, and asks for the next turn only while there is more to do.
+pub fn Media.turn(mut m: Media, t: Tree, mut r: ui.app.Runner<ui.app.Main, Msg>) needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio } {
+    let .Some(at) = r.find_slot(ui.app.MAIN) else { return }
+    let changed = false
+    let leased = r.take_slot(at)
+    if move leased is .Some(win) {
+        defer r.restore_slot(at, move win)
+        m.measure(t, win.session.scene)
+        if m.pending() { changed = m.step(t, mut win.sh) }
+    }
+    if changed { r.invalidate(ui.app.MAIN) }
+    if changed || m.pending() { r.wake_now() }
+}
+
+/// Registers font files into their faces and answers the paths that could not be opened. A window
+/// run by `ui.app.Runner` should use `Runner.font` instead, which also covers windows opened later.
+pub fn Media.register_fonts(fonts: [FontReg], mut sh: ui.Window) -> Vec<str> needs { ui.WindowHost } {
+    let bad: Vec<str> = []
+    for f in fonts {
+        let ok = match face_of(f) { .Some(face) => sh.font(face, f.path, 0), .None => false }
+        if !ok { bad.push(f.path.clone()) }
+    }
+    bad
+}
+
+@budget(max_heap_allocs: 0)
+priv fn tint_key(id: u32, rgba: u32) -> u64 { id.to_u64() << 32 | rgba.to_u64() }
+
+/// Points to pixels; 0 stays "not known".
+@budget(max_heap_allocs: 0)
+priv fn to_px(pt: f32, scale: f32) -> u32 {
+    if !(pt > 0.0) { return 0 }
+    let x = pt * scale + 0.5
+    if x < 1.0 { 1 } else if x > MAX_SIDE { MAX_SIDE.to_u32() } else { x.to_u32() }
+}
+
+/// Notes the shown size of bind `i`. A picture is made again only when it is clearly too small or
+/// much too large, so dragging the window's edge does not decode on every frame.
+priv fn see(mut m: Media, i: u64, w: f32, h: f32) -> bool {
+    let pw = to_px(w, m.scale)
+    let ph = to_px(h, m.scale)
+    if pw == 0 || ph == 0 { return false }
+    let binds = m.binds.values_view_mut()
+    let ow = binds[i].seen_w.to_f32()
+    if ow > 0.0 && pw.to_f32() <= ow * 1.1 && pw.to_f32() >= ow * 0.6 {
+        let oh = binds[i].seen_h.to_f32()
+        if ph.to_f32() <= oh * 1.1 && ph.to_f32() >= oh * 0.6 { return false }
+    }
+    binds[i].seen_w = pw
+    binds[i].seen_h = ph
+    true
+}
+
+/// The styled size of a node in pixels, 0 for a side that is not known.
+@budget(max_heap_allocs: 0)
+priv fn styled_size(n: Node, s: Spec, scale: f32) -> (u32, u32) {
+    let w = if n.wp is .Some(_) { 0u32 } else { to_px(s.w ?? 0.0, scale) }
+    let h = if n.hp is .Some(_) { 0u32 } else { to_px(s.h ?? 0.0, scale) }
+    let free_w = n.wp is .None && s.wp is .None && !s.grow
+    let free_h = n.hp is .None && s.hp is .None && !s.grow
+    if s.sq && w == 0 && free_w { return (h, h) }
+    if s.sq && h == 0 && free_h { return (w, w) }
+    (w, h)
+}
+
+/// Whether a document uses `currentColor`, in any case.
+@budget(max_heap_allocs: 0)
+priv fn current_at(doc: [u8], from: u64) -> Option<u64> {
+    let i = from
+    while i + 12 <= doc.len() {
+        let k: u64 = 0
+        while k < 12 && (doc[i + k] | 32) == WORD[k] { k += 1 }
+        if k == 12 { return .Some(i) }
+        i += 1
+    }
+    .None
+}
+
+/// The document with every `currentColor` written out as `#rrggbbaa`.
+priv fn colored(doc: [u8], color: u32) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(doc.len())
+    let from: u64 = 0
+    while current_at(doc, from) is .Some(at) {
+        out.push_bytes(doc[from..at])
+        out.push_byte('#')
+        for k in 0..8u32 { out.push_byte(HEX[((color >> (28 - k * 4)) & 15).to_u64()]) }
+        from = at + 12
+    }
+    out.push_bytes(doc[from..])
+    out
+}
+
+/// The slot for a picture, made if there is none.
+priv fn pic_for(mut m: Media, is_svg: bool, src: view str, src_hash: u64, tinted: bool, w: u32, h: u32, color: u32) -> u32 {
+    let dims = w.to_u64() << 32 | h.to_u64()
+    let key = std.hash.mix64(std.hash.mix64(src_hash ^ std.hash.mix64(dims + 1)) ^ (color.to_u64() << 1 | (if is_svg { 1u64 } else { 0u64 })))
+    loop {
+        let .Some(at) = m.index.lookup(key) else { break }
+        let p = m.pics[at.to_u64()]
+        if p.is_svg == is_svg && p.w == w && p.h == h && p.color == color && p.src == src { return at }
+        key = key.wrapping_add(1)
+    }
+    let made = Pic { state: .Wait, is_svg, src: src.to_owned(), src_hash, tinted, w, h, color, key }
+    let at: u64 = 0
+    while at < m.pics.len() && !(m.pics[at].state is .Free) { at += 1 }
+    if at < m.pics.len() { m.pics[at] = move made } else { m.pics.push(move made) }
+    m.index.insert(key, at.to_u32())
+    at.to_u32()
+}
+
+/// Whether a picture `have` pixels long serves for `want`: as large, but not by much.
+@budget(max_heap_allocs: 0)
+priv fn serves(have: u32, want: u32) -> bool { have >= want && have * 4 <= want * 5 }
+
+/// Points every picture node of `t` at the slot it wants, in tree order.
+priv fn plan(mut m: Media, t: Tree) {
+    let old = std.mem.replace(mut m.binds, Map.new())
+    m.tints.clear()
+    let todo: Vec<(u32, bool)> = [(0u32, false)]
+    while (try todo.pop()).ok() is .Some(top) {
+        let (id, veiled) = top
+        let .Some(n) = t.nodes.get_view(id) else { continue }
+        if n.tag is .Text { continue }
+        let hidden = veiled || match t.styles.get_view(n.style) { .Some(s) => s.hide, .None => false }
+        let k = n.kids.len()
+        while k > 0 { k -= 1; todo.push((n.kids[k], hidden)) }
+        if n.tag is .Img | .Svg { plan_node(mut m, t, n, hidden, old.lookup(id) ?? Bind {}) }
+    }
+}
+
+priv fn plan_node(mut m: Media, t: Tree, n: Node, hidden: bool, was: Bind) {
+    let is_svg = n.tag is .Svg
+    let src: view str = if is_svg { n.svg } else { n.src }
+    if src.len() == 0 { return }
+    let b = was
+    b.hidden = hidden
+    let (w, h) = styled_size(n, t.styles.lookup(n.style) ?? Spec {}, m.scale)
+    b.open = w == 0 || h == 0
+    if b.open && b.seen_w > 0 { w = b.seen_w; h = b.seen_h }
+    // Most commits leave a node's source alone; then neither hashing nor searching it is needed.
+    let same = b.want != NO_PIC && m.pics[b.want.to_u64()].is_svg == is_svg && m.pics[b.want.to_u64()].src == src
+    let hash = if same { m.pics[b.want.to_u64()].src_hash } else { std.hash.fnv1a(src) }
+    let tinted = if same { m.pics[b.want.to_u64()].tinted } else { is_svg && current_at(src, 0) is .Some(_) }
+    if tinted {
+        let color = tint_node(mut m, t, n, hidden, src, hash, w, h)
+        b.want = pic_for(mut m, true, src, hash, true, w, h, color)
+    } else {
+        // A cover that shrinks a little keeps its picture instead of being decoded again.
+        let p = m.pics.get_view(b.want.to_u64())
+        let keep = same && !is_svg && match p { .Some(x) => x.state is .Ready && serves(x.w, w) && serves(x.h, h), .None => false }
+        if !keep { b.want = pic_for(mut m, is_svg, src, hash, false, w, h, 0) }
+    }
+    m.binds.insert(n.id, b)
+}
+
+/// Queues the icon in every colour its text can take, and answers the resting one. States count up
+/// to the nearest element that sets a colour of its own: beyond it nothing is inherited.
+priv fn tint_node(mut m: Media, t: Tree, n: Node, hidden: bool, src: view str, hash: u64, w: u32, h: u32) -> u32 {
+    let at = n.id
+    let first = m.tints.len()
+    loop {
+        let .Some(up) = t.nodes.get_view(at) else { return DEFAULT_FG }
+        if t.styles.get_view(up.style) is .Some(s) {
+            for paint in [s.hover, s.active, s.focus, s.ghover] {
+                let .Some(p) = paint else { continue }
+                let .Some(color) = p.fg else { continue }
+                let known = false
+                for k in first..m.tints.len() { if m.tints[k].color == color { known = true } }
+                if known { continue }
+                let pic = pic_for(mut m, true, src, hash, true, w, h, color)
+                m.tints.push(Tint { node: n.id, color, pic, hidden })
+            }
+            if s.fg is .Some(color) { return color }
+        }
+        if at == 0 { return DEFAULT_FG }
+        at = up.parent
+    }
+}
+
+/// The largest ready picture of the same file, to show until the wanted size is there.
+@budget(max_heap_allocs: 0)
+priv fn stand_in(m: Media, want: u32) -> Option<u32> {
+    let w = want.to_u64()
+    if m.pics[w].is_svg { return .None }
+    let best: Option<u32> = .None
+    let area: u64 = 0
+    for i in 0..m.pics.len() {
+        if !(m.pics[i].state is .Ready) || m.pics[i].is_svg || m.pics[i].src_hash != m.pics[w].src_hash { continue }
+        // An unknown side counts as large: such a picture was made at the generous size.
+        let a = (if m.pics[i].w == 0 { 512u64 } else { m.pics[i].w.to_u64() }) * (if m.pics[i].h == 0 { 512u64 } else { m.pics[i].h.to_u64() })
+        if a > area && m.pics[i].src == m.pics[w].src { area = a; best = .Some(i.to_u32()) }
+    }
+    best
+}
+
+/// Moves nodes to pictures that are ready, rebuilds the lookups, and frees unused slots.
+priv fn settle_pics(mut m: Media) {
+    for p in mut m.pics { p.users = 0 }
+    let before = m.by_node.len()
+    let changed = false
+    let shown: u64 = 0
+    for i in 0..m.binds.len() {
+        let b = m.binds.values_view()[i]
+        let state = m.pics[b.want.to_u64()].state
+        if state is .Ready { b.shown = b.want }
+        else if state is .Bad { b.shown = NO_PIC }
+        else if stand_in(m, b.want) is .Some(other) { b.shown = other }
+        m.pics[b.want.to_u64()].users += 1
+        if b.shown != NO_PIC {
+            m.pics[b.shown.to_u64()].users += 1
+            shown += 1
+            let was = m.by_node.lookup(m.binds.keys_view()[i])
+            if was != .Some(m.pics[b.shown.to_u64()].image) { changed = true }
+        }
+        let binds = m.binds.values_view_mut()
+        binds[i] = b
+    }
+    for x in m.tints { m.pics[x.pic.to_u64()].users += 1 }
+
+    m.by_color.clear()
+    for x in m.tints {
+        if m.pics[x.pic.to_u64()].state is .Ready { m.by_color.insert(tint_key(x.node, x.color), m.pics[x.pic.to_u64()].image) }
+    }
+    if changed || shown != before {
+        m.by_node.clear()
+        for i in 0..m.binds.len() {
+            let b = m.binds.values_view()[i]
+            if b.shown != NO_PIC { m.by_node.insert(m.binds.keys_view()[i], m.pics[b.shown.to_u64()].image) }
+        }
+        m.rev += 1
+    }
+    let freed = false
+    for i in 0..m.pics.len() {
+        if m.pics[i].users > 0 || m.pics[i].state is .Free { continue }
+        let gone = std.mem.replace(mut m.pics[i], Pic {})
+        if !gone.image.is_none() { m.trash.push(gone.image); freed = true }
+        let _ = m.index.remove(gone.key)
+    }
+    if freed {
+        for p in mut m.pics { if p.state is .Full { p.state = .Wait } }
+    }
+    if m.raw is .Some(_) && !raw_wanted(m) { m.raw = .None }
+}
+
+/// Reports a source once.
+priv fn tell(mut m: Media, hash: u64, move line: str) {
+    if m.told.insert(hash) { m.notes.push(move line) }
+}
+
+/// The next icon some visible node shows at rest.
+@budget(max_heap_allocs: 0)
+priv fn next_icon(m: Media) -> Option<u64> {
+    for b in m.binds.values_view() {
+        let p = m.pics[b.want.to_u64()]
+        if p.is_svg && p.state is .Wait && !b.hidden { return .Some(b.want.to_u64()) }
+    }
+    .None
+}
+
+/// The next picture to make, for visible nodes only: another size of the file in hand, then files in
+/// tree order, then icons.
+@budget(max_heap_allocs: 0)
+priv fn next_wait(m: Media) -> Option<u64> {
+    let first: Option<u64> = .None
+    for b in m.binds.values_view() {
+        let p = m.pics[b.want.to_u64()]
+        if b.hidden || p.is_svg || !(p.state is .Wait) { continue }
+        if holds_raw(m, p) { return .Some(b.want.to_u64()) }
+        if first is .None { first = .Some(b.want.to_u64()) }
+    }
+    if first is .Some(_) { return first }
+    if next_icon(m) is .Some(i) { return .Some(i) }
+    for x in m.tints { if !x.hidden && m.pics[x.pic.to_u64()].state is .Wait { return .Some(x.pic.to_u64()) } }
+    .None
+}
+
+@budget(max_heap_allocs: 0)
+priv fn holds_raw(m: Media, p: Pic) -> bool { match m.raw { .Some(r) => r.src == p.src, .None => false } }
+
+@budget(max_heap_allocs: 0)
+priv fn raw_wanted(m: Media) -> bool {
+    match next_wait(m) { .Some(i) => holds_raw(m, m.pics[i]), .None => false }
+}
+
+priv fn make(mut m: Media, i: u64, mut sh: ui.Window) needs { ui.WindowHost } {
+    if bake(mut m, i) is .Some(px) { uploaded(mut m, i, sh.upload_image(px.pixels, px.w.to_u64(), px.h.to_u64())) }
+}
+
+priv fn uploaded(mut m: Media, i: u64, image: ui.ImageId) {
+    m.pics[i].image = image
+    m.pics[i].state = if image.is_none() { .Full } else { .Ready }
+    if image.is_none() { tell(mut m, 0, "media: the window has no room for more pictures") }
+}
+
+/// Decodes the file of picture `i`. False when there was nothing to decode. EXIF rotation is not
+/// applied. `pkg/image` can also decode a JPEG straight to a half or a quarter, but that path is not
+/// vectorised and takes twice as long.
+priv fn load(mut m: Media, i: u64) -> bool needs { std.sys.Fs } {
+    if m.pics[i].is_svg || holds_raw(m, m.pics[i]) { return false }
+    m.raw = .None
+    let why = ""
+    let px: Option<image.Image> = try { .Some(image.decode(std.sys.Fs.read_regular_bounded(m.pics[i].src, MAX_PICTURE_FILE)?, image.Caps.default())?) } catch {
+        std.sys.IoError { kind, .. } => { why = "$kind"; .None }
+        image.Error.Malformed => { why = "damaged or not an image"; .None }
+        image.Error.Unsupported => { why = "unsupported format"; .None }
+        image.Error.PixelLimit { w, h } => { why = "too large (${w}x$h)"; .None }
+    }
+    match move px {
+        .Some(whole) => m.raw = .Some(Raw { src: m.pics[i].src.clone(), px: move whole })
+        .None => spoil(mut m, i, why)
+    }
+    true
+}
+
+/// The pixels of picture `i`, once `load` has nothing left to do for it.
+priv fn bake(mut m: Media, i: u64) -> Option<image.Image> {
+    let px: Option<image.Image> = try {
+        let p = m.pics[i]
+        if p.is_svg { .Some(draw_svg(p, m.scale)?) }
+        else if m.raw is .Some(r) {
+            let (w, h) = fit(r.px.w, r.px.h, p.w, p.h, to_px(BUCKET, m.scale))
+            .Some(image.resize(r.px, w, h)?)
+        } else { .None }
+    } catch {
+        image.Error.Malformed | image.Error.Unsupported | image.Error.PixelLimit { .. } => .None
+        svg.Error.CanvasTooLarge { .. } | svg.Error.InvalidDimension | svg.Error.LimitExceeded => .None
+    }
+    if px is .None { spoil(mut m, i, "cannot be drawn") }
+    px
+}
+
+/// Marks a source that cannot be used and reports it.
+priv fn spoil(mut m: Media, i: u64, why: str) {
+    m.pics[i].state = .Bad
+    let hash = m.pics[i].src_hash
+    let line = if m.pics[i].is_svg { "media: svg: $why" } else { "media: ${m.pics[i].src}: $why" }
+    tell(mut m, hash, move line)
+}
+
+/// The size to scale a `sw` by `sh` picture to: never larger than the source, and with its shape
+/// when a side is not known.
+@budget(max_heap_allocs: 0)
+priv fn fit(sw: u32, sh: u32, w: u32, h: u32, bucket: u32) -> (u32, u32) {
+    let fw = sw.to_f32()
+    let fh = sh.to_f32()
+    let r: f32 = if w > 0 && h > 0 { return (std.num.min(w, sw), std.num.min(h, sh)) }
+        else if w > 0 { w.to_f32() / fw }
+        else if h > 0 { h.to_f32() / fh }
+        else { bucket.to_f32() / std.num.max(fw, fh) }
+    if r >= 1.0 { return (sw, sh) }
+    (std.num.max((fw * r + 0.5).to_u32(), 1u32), std.num.max((fh * r + 0.5).to_u32(), 1u32))
+}
+
+/// Draws an SVG at its size, or at the document's own when the style names none.
+priv fn draw_svg(p: Pic, scale: f32) -> image.Image fails { svg.Error } {
+    let w = p.w.to_u64()
+    let h = p.h.to_u64()
+    if w == 0 && h == 0 {
+        let own = svg.probe_svg_viewport(p.src, 0, 0)?
+        w = to_px(own.width.to_f32(), scale).to_u64()
+        h = to_px(own.height.to_f32(), scale).to_u64()
+    }
+    if !p.tinted {
+        let plain = svg.render(p.src, w, h)?
+        return image.Image { w: plain.width.to_u32(), h: plain.height.to_u32(), pixels: move plain.pixels }
+    }
+    let doc = colored(p.src, p.color)
+    let out = svg.render(doc, w, h)?
+    // The texture is sampled with straight alpha: black behind the empty pixels would darken edges.
+    let rgb: [u8; 3] = [(p.color >> 24).to_u8(), (p.color >> 16).to_u8(), (p.color >> 8).to_u8()]
+    let at: u64 = 0
+    while at + 4 <= out.pixels.len() {
+        if out.pixels[at + 3] == 0 {
+            out.pixels[at] = rgb[0]
+            out.pixels[at + 1] = rgb[1]
+            out.pixels[at + 2] = rgb[2]
+        }
+        at += 4
+    }
+    image.Image { w: out.width.to_u32(), h: out.height.to_u32(), pixels: move out.pixels }
+}
+
+priv fn empty_trash(mut m: Media, mut sh: ui.Window) needs { ui.WindowHost } {
+    for image in m.trash { sh.release_image(image) }
+    m.trash.clear()
+}

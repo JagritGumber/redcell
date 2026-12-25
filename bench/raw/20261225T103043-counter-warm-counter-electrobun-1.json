@@ -1,0 +1,32 @@
+{
+ "kind": "counter-warm",
+ "app": "counter-electrobun",
+ "n": 1,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 0.52,
+  "availableMb": 7474,
+  "swapUsedMb": 7900,
+  "busy": 0.024
+ },
+ "after": {
+  "load1": 0.72,
+  "availableMb": 7528,
+  "swapUsedMb": 7900
+ },
+ "noisy": false,
+ "marks": {
+  "window": 124.4,
+  "content": 341.14,
+  "settled": 341.14,
+  "captures": 68,
+  "longestGapMs": 18.798
+ }
+}

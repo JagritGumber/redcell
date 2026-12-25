@@ -1,0 +1,9 @@
+@import "tailwindcss" source(none);
+@import "../../../packages/tailwind/theme.css";
+@source "../../player/src";
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { overflow: hidden; background: var(--color-paper); user-select: none; -webkit-user-select: none; cursor: default; }
+  input { user-select: text; -webkit-user-select: text; }
+}

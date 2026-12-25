@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Run one heavy build at a time across all agents, niced, and wait while memory is short.
+source "$(dirname "$0")/env.sh"
+exec 9>"$NC_ROOT/.cache/heavy.lock"
+flock 9
+for _ in $(seq 120); do
+  avail=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+  [ "$avail" -ge 3072 ] && break
+  echo "heavy: only ${avail} MB available, waiting" >&2; sleep 5
+done
+[ "$avail" -ge 3072 ] || { echo "heavy: memory still under 3 GB, not starting" >&2; exit 75; }
+nice -n 15 "$NC_ROOT/scripts/cap" 4G "$@" 9>&-

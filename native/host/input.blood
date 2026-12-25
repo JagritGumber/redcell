@@ -1,0 +1,180 @@
+/// Pointer, keyboard and text field wiring. Owned by the host input agent.
+///
+/// Two halves. While drawing, `attach` and `field` turn a node's `on` bits into `ui` handlers. When
+/// their messages arrive, `Hand.report` turns them into wire events, because one press can mean
+/// several: pointer up, click and double click. The keys nobody used, the hand cursor and the Tab
+/// order need `native/patches/30-input.patch`.
+namespace host
+
+/// Two presses closer than this in time and place are a double click.
+priv const DBL_NS: u64 = 400_000_000
+priv const DBL_REACH: f32 = 4.0
+
+/// Attaches the handlers named by `n.on` to the node just closed in the current scope. When
+/// `button` is true the node was declared with `v.button*` and already sends `.Click`.
+pub fn attach(n: Node, button: bool, mut v: ui.View<Msg>) {
+    let id = n.id
+    let real = n.tag is .Button
+    let click = (n.on & ON_CLICK) != 0
+    let pointer = (n.on & ON_POINTER) != 0
+    if pointer || (n.on & ON_DBL) != 0 {
+        // A drag hears the press, every move until the release wherever it goes, and the release.
+        // It keeps `ui` from sending a click, so `Hand` makes the click out of the release.
+        v.on_drag({ e => .Some(.Pointer {
+            id, ph: match e.kind { .Start => .Down, .Move => .Move, .End => .Up, .Cancel => .Cancel }
+            x: e.x - e.rect.x, y: e.y - e.rect.y, w: e.rect.w, h: e.rect.h
+        }) })
+        if real && click {
+            v.on_key(.Enter, ui.Mods {}, .Click(id))
+            v.on_key(.Space, ui.Mods {}, .Click(id))
+        }
+    } else if click {
+        if !button { v.on_click(.Click(id)) }
+        if !real { pass_keys(mut v) }
+    }
+    // As in a browser, a plain box never holds the focus, whatever handlers it has.
+    let focus = real && (n.on & ON_FOCUS) != 0
+    if pointer || focus {
+        v.on_input({ move e => match e.kind {
+            .Move => if pointer { .Send(.Pointer { id, ph: .Move, x: e.x, y: e.y, w: e.rect.w, h: e.rect.h }) } else { .Pass }
+            .Focus => if focus { .Send(.Focus(id)) } else { .Pass }
+            .Blur => if focus { .Send(.Blur(id)) } else { .Pass }
+            _ => .Pass
+        } })
+    }
+    if !real { v.control_hints(false, true) }
+}
+
+/// Makes the box just closed feel the pointer for its hover paint only. A press on it is a click on
+/// `click`, the nearest ancestor that handles one, or nothing when that is 0.
+pub fn hover_box(click: u32, mut v: ui.View<Msg>) {
+    if click != 0 {
+        v.on_click(.Click(click))
+        pass_keys(mut v)
+    } else { v.on_input({ move _e => .Pass }) }
+    v.control_hints(false, true)
+}
+
+/// A clicked box holds the focus in `ui`, but Space and Enter must not click it again: they are
+/// window keys, as they are in a browser.
+priv fn pass_keys(mut v: ui.View<Msg>) {
+    v.on_key(.Space, ui.Mods {}, .Key { key: " ", mods: ui.Mods {} })
+    v.on_key(.Enter, ui.Mods {}, .Key { key: "Enter", mods: ui.Mods {} })
+}
+
+/// Declares the text field for an `input` node. `pale` is the colour of the placeholder.
+pub fn field(n: Node, key: str, spec: ui.FieldSpec, pale: ui.Color, mut v: ui.View<Msg>) {
+    let id = n.id
+    let on = n.on
+    let st = v.lookup_style(spec.style)
+    st.caret_ink = st.color
+    if n.val.len() == 0 { st.color = .Some(pale) }
+    let own = spec
+    own.style = v.style(st)
+    v.field(key, n.ph, n.val, own, { move s => .Change { id, v: move s } })
+    if n.dis {
+        v.describe(ui.DISABLED, "")
+        return
+    }
+    v.on_input({ move e => match e.kind {
+        .Focus => if (on & ON_FOCUS) != 0 { .Send(.Focus(id)) } else { .Pass }
+        .Blur => if (on & ON_FOCUS) != 0 { .Send(.Blur(id)) } else { .Pass }
+        .Key { key: .Enter, .. } => if (on & ON_SUBMIT) != 0 { .Send(.Submit(id)) } else { .Pass }
+        // `Hand` also takes the focus away.
+        .Key { key: .Escape, .. } => .Send(.Key { key: "Escape", mods: dom_mods(e.mods) })
+        _ => .Pass
+    } })
+}
+
+/// Forwards every key that no control and no text field used.
+pub fn window_keys(mut v: ui.View<Msg>) {
+    v.on_window_key({ key, mods => .Key { key: dom_key(key, mods), mods: dom_mods(mods) } })
+}
+
+/// `KeyboardEvent.key` for a key.
+priv fn dom_key(key: ui.KeyIn, mods: ui.Mods) -> str {
+    match key {
+        .Tab => "Tab", .Space => " ", .Enter => "Enter", .Backspace => "Backspace", .Delete => "Delete"
+        .Left => "ArrowLeft", .Right => "ArrowRight", .Up => "ArrowUp", .Down => "ArrowDown"
+        .Home => "Home", .End => "End", .PageUp => "PageUp", .PageDown => "PageDown", .Escape => "Escape"
+        .F { n } => "F$n"
+        // A chord arrives lowercase even with Shift held.
+        .Char { ch } => std.text.from_scalar(if mods.shift && ch >= 'a' && ch <= 'z' { ch - 32 } else { ch })
+        _ => "Unidentified"
+    }
+}
+
+/// `ui` calls the Control key `cmd` everywhere but on macOS, and the Super key `ctrl`.
+@budget(max_heap_allocs: 0)
+priv fn dom_mods(m: ui.Mods) -> ui.Mods {
+    if std.os.macos() { m } else { ui.Mods { ctrl: m.cmd, cmd: m.ctrl, ..m } }
+}
+
+/// What the host remembers between input messages.
+@derive(Copy)
+pub struct Hand {
+    /// The node holding keyboard focus, 0 for none.
+    focused: u32 = 0
+    /// The last press: where, when, and how many in a row.
+    pressed: u32 = 0
+    presses: u32 = 0
+    at_ns: u64 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+}
+
+/// Whether a click on `id` reaches a handler, on it or above it.
+priv fn click_lands(t: Tree, id: u32) -> bool {
+    let cur = id
+    loop {
+        let .Some(n) = t.nodes.get_view(cur) else { return false }
+        if n.dis { return false }
+        if (n.on & ON_CLICK) != 0 { return true }
+        if cur == 0 { return false }
+        cur = n.parent
+    }
+}
+
+/// Writes the events that one input message means to `out`, at time `now_ns`.
+pub fn Hand.report(mut h: Hand, mut t: Tree, move m: Msg, now_ns: u64, mut out: std.bytes.Bytes, mut cmds: ui.Cmds<Msg>) {
+    match m {
+        .Pointer { id, ph, x, y, w, h: tall } => {
+            let on = match t.nodes.get_view(id) { .Some(n) => n.on, .None => return }
+            if (on & ON_POINTER) != 0 { put_event(mut out, m) }
+            if ph is .Down {
+                let again = h.pressed == id && now_ns - h.at_ns <= DBL_NS
+                    && (x - h.x).abs() <= DBL_REACH && (y - h.y).abs() <= DBL_REACH
+                h.presses = if again { h.presses + 1 } else { 1 }
+                h.pressed = id
+                h.at_ns = now_ns
+                h.x = x
+                h.y = y
+            } else if ph is .Up && x >= 0.0 && y >= 0.0 && x < w && y < tall {
+                let dbl = (on & ON_DBL) != 0
+                if dbl || click_lands(t, id) { put_event(mut out, .Click(id)) }
+                if dbl && h.presses == 2 {
+                    put_event(mut out, .Dbl(id))
+                    h.presses = 0
+                }
+            }
+        }
+        .Change { id, v } => {
+            let .Some(i) = t.nodes.index_of_opt(id) else { return }
+            let all = t.nodes.values_view_mut()
+            // Keep the typed text until React answers, or the next draw would put the old value back.
+            all[i].val = v.clone()
+            all[i].edits += 1
+            put_change(mut out, id, v, all[i].edits)
+        }
+        .Focus(id) => { h.focused = id; put_event(mut out, m) }
+        .Blur(id) => {
+            if h.focused == id { h.focused = 0 }
+            put_event(mut out, m)
+        }
+        .Key { key, .. } => {
+            put_event(mut out, m)
+            if key == "Escape" && t.nodes.get_view(h.focused) is .Some(n) && n.tag is .Input { cmds.focus(ui.Id.none()) }
+        }
+        _ => put_event(mut out, m)
+    }
+}

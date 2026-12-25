@@ -1,0 +1,17 @@
+Wrapped text on Linux honours center and right alignment.
+--- a/pkg/ui/linux/text_linux.c
++++ b/pkg/ui/linux/text_linux.c
+@@ -611,7 +611,12 @@
+             }
+             uint32_t end = i, next = i;
+             if (i < n && brk != UINT32_MAX && brk > start) { end = brk; next = brk + 1; }
+-            emit_range(t, em, f, fb, shaped, start, end, box_x, base);
++            // nochrome: wrapped lines follow the run's alignment too.
++            float line_x = box_x, line_w = 0.0f;
++            uint8_t al = tr->align & 0x03u;
++            for (uint32_t k = start; al != 0u && k < end; k++) line_w += shaped[k].adv;
++            if (al != 0u && line_w < box_w) line_x += (box_w - line_w) * (al == 1u ? 0.5f : 1.0f);
++            emit_range(t, em, f, fb, shaped, start, end, line_x, base);
+             lines++;
+             base += pitch;
+             start = next;

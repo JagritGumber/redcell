@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Starts Kiln as a native window. Builds the release first if it is missing.  scripts/start [music folder]
+set -e; R="$(cd "$(dirname "$0")/.." && pwd)"
+[ -x "$R/dist/kiln/kiln" ] || "$R/scripts/build"
+exec "$R/dist/kiln/kiln" "$@"

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# A private, invisible desktop for tests, screenshots and benchmarks.
+#   scripts/stage up | down | status
+#   scripts/stage run CMD...    run CMD inside it, memory-capped (NC_CAP, default 1G)
+# KWin's virtual backend hosts a nested Hyprland. Both get their own D-Bus, config and runtime
+# directory, so nothing touches the user's session.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; S="$ROOT/.cache/stage"; R="/run/user/$(id -u)/nc"
+envs() {
+  export XDG_RUNTIME_DIR="$R" XDG_CONFIG_HOME="$S/config" XDG_CACHE_HOME="$S/cache" XDG_STATE_HOME="$S/state"
+  export PIPEWIRE_RUNTIME_DIR="/run/user/$(id -u)" PULSE_SERVER="unix:/run/user/$(id -u)/pulse/native"
+  export DBUS_SESSION_BUS_ADDRESS="$(cat "$S/dbus" 2>/dev/null)"
+  export HYPRLAND_INSTANCE_SIGNATURE="$(ls "$R/hypr" 2>/dev/null | head -1)"
+  export WAYLAND_DISPLAY="$(cat "$S/display" 2>/dev/null)"; unset DISPLAY
+}
+case "${1:-}" in
+up)
+  if [ -f "$S/kwin.pid" ] && kill -0 "$(cat "$S/kwin.pid")" 2>/dev/null; then echo "already up"; exit 0; fi
+  mkdir -p "$S"/{config,cache,state} "$R"; chmod 700 "$R"; rm -rf "$R"/hypr "$R"/wayland-*
+  envs; unset WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS
+  dbus-daemon --session --fork --print-address=3 --print-pid=4 3>"$S/dbus" 4>"$S/dbus.pid"
+  export DBUS_SESSION_BUS_ADDRESS="$(cat "$S/dbus")"
+  setsid "$ROOT/scripts/cap" 1G kwin_wayland --virtual --width 1600 --height 1000 --no-lockscreen --no-global-shortcuts --socket nc-outer >"$S/kwin.log" 2>&1 & echo $! >"$S/kwin.pid"
+  for _ in $(seq 50); do [ -S "$R/nc-outer" ] && break; sleep .1; done
+  WAYLAND_DISPLAY=nc-outer HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_CRASHREPORTER=1 \
+    setsid "$ROOT/scripts/cap" 1G Hyprland -c "$ROOT/scripts/stage.lua" >"$S/hypr.log" 2>&1 & echo $! >"$S/hypr.pid"
+  for _ in $(seq 100); do d=$(ls "$R" | grep -E '^wayland-[0-9]+$' | head -1); [ -n "$d" ] && break; sleep .1; done
+  echo "${d:-}" >"$S/display"; [ -n "${d:-}" ] && echo "up: $d" || { echo "stage failed, see $S/*.log"; exit 1; } ;;
+down) for p in hypr kwin dbus; do [ -f "$S/$p.pid" ] && kill "$(cat "$S/$p.pid")" 2>/dev/null; rm -f "$S/$p.pid"; done; sleep .5; rm -rf "$R"; echo down ;;
+status) envs; hyprctl monitors | head -3; hyprctl clients | grep -E "class|title|pid" ;;
+run) shift; envs; exec "$ROOT/scripts/cap" "${NC_CAP:-1G}" "$@" ;;
+*) echo "usage: stage up|down|status|run CMD..."; exit 2 ;;
+esac

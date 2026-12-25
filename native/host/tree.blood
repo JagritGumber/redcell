@@ -1,0 +1,265 @@
+/// The retained tree and the ops that edit it. Owned by the host tree agent.
+///
+/// A line is applied whole before anything is drawn. A line that is not valid JSON changes
+/// nothing. An op that does not fit the tree is skipped and reported; the rest still apply.
+namespace host
+
+/// `Node.parent` of a node that is not placed anywhere. The root's children have parent 0.
+pub const UNPLACED: u32 = 0xFFFF_FFFF
+
+/// Style id of the root node, holding the window background from `hello`. Bun cannot define it.
+pub const ROOT_STYLE: u32 = 0xFFFF_FFFF
+
+/// Most `err` events one line may cause; the rest are counted in a final one.
+priv const MAX_ERRS: u64 = 8
+
+/// What a line asked of the window rather than of the tree.
+pub struct Asks {
+    /// A new window title.
+    pub title: Option<str> = .None
+    /// The node to focus once it is drawn.
+    pub focus: Option<u32> = .None
+    pub quit: bool = false
+    /// Sequence number of the newest applied commit not yet drawn.
+    pub seq: Option<u64> = .None
+}
+
+pub fn Tree.new(bg: Option<u32>) -> Tree {
+    let t = Tree { nodes: Map.new(), styles: Map.new() }
+    t.nodes.insert(0, Node { id: 0, tag: .Box, style: ROOT_STYLE })
+    t.styles.insert(ROOT_STYLE, Spec { bg })
+    t
+}
+
+/// The bytes `n` counts for against `MAX_TREE_BYTES`.
+priv fn weight(n: Node) -> u64 {
+    n.text.len() + n.src.len() + n.svg.len() + n.val.len() + n.ph.len() + n.label.len() + n.k.len()
+}
+
+/// Swaps `was` bytes for `now` in the budget, or refuses.
+priv fn charge(mut t: Tree, was: u64, now: u64) fails { Fault } {
+    // Typing changes a value without passing here, so the count can be a little off; never below 0.
+    let next = std.u64.saturating_sub(t.bytes + now, was)
+    if now > was && next > MAX_TREE_BYTES { fail Fault { msg: "the page holds too much text" } }
+    t.bytes = next
+}
+
+priv fn room_for_node(t: Tree) fails { Fault } {
+    if t.nodes.len() > MAX_NODES { fail Fault { msg: "more than $MAX_NODES nodes" } }
+}
+
+priv fn no_node(id: u32) -> Fault { Fault { msg: "no node $id" } }
+
+priv fn slot(t: Tree, id: u32) -> u64 fails { Fault } {
+    match t.nodes.index_of_opt(id) {
+        .Some(i) => i
+        .None => fail no_node(id)
+    }
+}
+
+/// Index of `id` in `kids`, looking from both ends: appends, clears and moves hit an end.
+priv fn kid_at(kids: Vec<u32>, id: u32) -> Option<u64> {
+    let lo: u64 = 0
+    let hi = kids.len()
+    while lo < hi {
+        if kids[lo] == id { return .Some(lo) }
+        hi -= 1
+        if kids[hi] == id { return .Some(hi) }
+        lo += 1
+    }
+    .None
+}
+
+/// Takes a placed node out of its parent's list. Does nothing to an unplaced one.
+priv fn detach(mut t: Tree, id: u32) fails { Fault } {
+    let at = slot(t, id)?
+    let parent = t.nodes.values_view()[at].parent
+    if parent == UNPLACED { return }
+    let p = slot(t, parent)?
+    let nodes = t.nodes.values_view_mut()
+    if kid_at(nodes[p].kids, id) is .Some(i) { let _ = try nodes[p].kids.remove(i) }
+    nodes[at].parent = UNPLACED
+}
+
+/// Whether `id` is `of` or one of its ancestors.
+priv fn holds(t: Tree, id: u32, of: u32) -> bool {
+    let cur = of
+    loop {
+        if cur == id { return true }
+        if cur == 0 || cur == UNPLACED { return false }
+        cur = match t.nodes.get_view(cur) { .Some(n) => n.parent, .None => return false }
+    }
+}
+
+/// Puts `child` under `parent`, before `before` or at the end. All checks come before any edit.
+pub fn Tree.place(mut t: Tree, parent: u32, child: u32, before: Option<u32>) fails { Fault } {
+    if child == 0 { fail Fault { msg: "the root cannot be moved" } }
+    let p = slot(t, parent)?
+    let c = slot(t, child)?
+    if t.nodes.values_view()[p].tag is .Text && t.nodes.values_view()[p].text != "" {
+        fail Fault { msg: "node $parent is a text leaf" }
+    }
+    // Only a node that already has children can be an ancestor of its new parent.
+    if parent == child || (t.nodes.values_view()[c].kids.len() > 0 && holds(t, child, parent)) {
+        fail Fault { msg: "node $child cannot go inside itself" }
+    }
+    if before is .Some(b) {
+        if b == child { return }
+        let known = match t.nodes.get_view(b) { .Some(n) => n.parent == parent && b != 0, .None => false }
+        if !known { fail Fault { msg: "node $b is not in $parent" } }
+    }
+    detach(mut t, child)?
+    let nodes = t.nodes.values_view_mut()
+    let at: Option<u64> = match before { .Some(b) => kid_at(nodes[p].kids, b), .None => .None }
+    match at {
+        .Some(i) => { let _ = try nodes[p].kids.insert(i, child) }
+        .None => nodes[p].kids.push(child)
+    }
+    nodes[c].parent = parent
+}
+
+/// Removes `child` from `parent` and frees its subtree, with an explicit stack.
+pub fn Tree.remove(mut t: Tree, parent: u32, child: u32) fails { Fault } {
+    let c = slot(t, child)?
+    if child == 0 || t.nodes.values_view()[c].parent != parent { fail Fault { msg: "node $child is not in $parent" } }
+    detach(mut t, child)?
+    let todo: Vec<u32> = [child]
+    while (try todo.pop()).ok() is .Some(id) {
+        let gone = t.nodes.remove(id)
+        if move gone is .Some(n) { t.bytes = std.u64.saturating_sub(t.bytes, weight(n)); todo.append_copy(n.kids) }
+    }
+}
+
+priv fn arg(mut c: std.json.Cursor) -> std.json.Cursor fails { std.json.Bad, Fault } {
+    match c.next_elem()? {
+        .Some(v) => v
+        .None => fail Fault { msg: "missing argument" }
+    }
+}
+
+/// A node id Bun may create: positive, and not the unplaced marker.
+priv fn new_id(c: std.json.Cursor) -> u32 fails { std.json.Bad, Fault } {
+    let id = read_u32(c)?
+    if id == 0 || id == UNPLACED { fail Fault { msg: "bad node id $id" } }
+    id
+}
+
+/// Applies one op array. Arguments are decoded before the tree is touched.
+priv fn apply_op(mut t: Tree, mut asks: Asks, op: std.json.Cursor) fails { std.json.Bad, Fault } {
+    let c = op
+    let name = arg(mut c)?.as_str_raw()?
+    if std.json.key_eq(name, "n") {
+        let id = new_id(arg(mut c)?)?
+        let n = Node { id, tag: read_tag(arg(mut c)?)?, parent: UNPLACED }
+        if c.next_elem()? is .Some(props) { read_props(props, mut n)? }
+        if t.nodes.contains(id) { fail Fault { msg: "node $id already exists" } }
+        room_for_node(t)?
+        charge(mut t, 0, weight(n))?
+        t.nodes.insert(id, move n)
+    } else if std.json.key_eq(name, "p") {
+        let id = new_id(arg(mut c)?)?
+        let at = slot(t, id)?
+        let n = Node { id, tag: t.nodes.values_view()[at].tag }
+        read_props(arg(mut c)?, mut n)?
+        // Room for old and new together, because the old value may be kept; settled at the end.
+        let held = t.bytes
+        let was = weight(t.nodes.values_view()[at])
+        charge(mut t, 0, weight(n))?
+        let nodes = t.nodes.values_view_mut()
+        n.parent = nodes[at].parent
+        n.kids = std.mem.take(mut nodes[at].kids)
+        n.text = std.mem.take(mut nodes[at].text)
+        n.edits = nodes[at].edits
+        // The user typed on while Bun answered an older edit; its answer to the newer one will follow.
+        if n.seen < n.edits { n.val = std.mem.take(mut nodes[at].val) }
+        let now = weight(n)
+        nodes[at] = move n
+        t.bytes = std.u64.saturating_sub(held + now, was)
+    } else if std.json.key_eq(name, "t") {
+        let id = new_id(arg(mut c)?)?
+        let text = arg(mut c)?.as_str()?
+        match t.nodes.index_of_opt(id) {
+            .Some(at) => {
+                if !(t.nodes.values_view()[at].tag is .Text) { fail Fault { msg: "node $id is not text" } }
+                let was = t.nodes.values_view()[at].text.len()
+                charge(mut t, was, text.len())?
+                let nodes = t.nodes.values_view_mut()
+                nodes[at].text = move text
+            }
+            .None => {
+                room_for_node(t)?
+                charge(mut t, 0, text.len())?
+                t.nodes.insert(id, Node { id, tag: .Text, parent: UNPLACED, text: move text })
+            }
+        }
+    } else if std.json.key_eq(name, "a") {
+        let parent = read_u32(arg(mut c)?)?
+        t.place(parent, read_u32(arg(mut c)?)?, .None)?
+    } else if std.json.key_eq(name, "i") {
+        let parent = read_u32(arg(mut c)?)?
+        let child = read_u32(arg(mut c)?)?
+        t.place(parent, child, .Some(read_u32(arg(mut c)?)?))?
+    } else if std.json.key_eq(name, "r") {
+        let parent = read_u32(arg(mut c)?)?
+        t.remove(parent, read_u32(arg(mut c)?)?)?
+    } else if std.json.key_eq(name, "s") {
+        let sid = read_u32(arg(mut c)?)?
+        let spec = read_spec(arg(mut c)?)?
+        if sid == ROOT_STYLE { fail Fault { msg: "bad style id $sid" } }
+        if t.styles.len() >= MAX_STYLES && !t.styles.contains(sid) { fail Fault { msg: "more than $MAX_STYLES styles" } }
+        t.styles.insert(sid, spec)
+    } else if std.json.key_eq(name, "title") {
+        asks.title = .Some(arg(mut c)?.as_str()?)
+    } else if std.json.key_eq(name, "focus") {
+        let id = new_id(arg(mut c)?)?
+        let _ = slot(t, id)?
+        asks.focus = .Some(id)
+    } else if std.json.key_eq(name, "quit") {
+        asks.quit = true
+    } else {
+        fail Fault { msg: "unknown op" }
+    }
+}
+
+/// Reads `seq`, checking the whole line and that `ops` is an array on the way.
+priv fn seq_of(line: [u8]) -> u64 fails { std.json.Bad, Fault } {
+    let c = std.json.Cursor.new(line)
+    let seq: Option<u64> = .None
+    let has_ops = false
+    while c.next_field()? is .Some(f) {
+        if f.key_eq("seq") { seq = .Some(f.value.as_u64()?) }
+        else if f.key_eq("ops") { has_ops = f.value.kind()? is .Array }
+    }
+    if !c.at_end() { fail Fault { msg: "text after the message" } }
+    if !has_ops { fail Fault { msg: "message has no ops array" } }
+    match seq {
+        .Some(n) => n
+        .None => fail Fault { msg: "message has no seq" }
+    }
+}
+
+/// Applies one commit line and appends an `err` event to `out` for everything refused.
+pub fn Tree.apply(mut t: Tree, mut asks: Asks, line: [u8], mut out: std.bytes.Bytes) {
+    let seq = try { seq_of(line)? } catch {
+        std.json.Bad { at, field, expected, found } => { put_err(mut out, bad_text(std.json.Bad { at, field, expected, found })); return }
+        Fault { msg } => { put_err(mut out, msg); return }
+    }
+    // `seq_of` checked the line, so neither of these can fail.
+    let ops = std.json.Cursor.new(line).field("ops") catch { std.json.Bad { .. } => return }
+    let i: u64 = 0
+    let errs: u64 = 0
+    while (ops.next_elem() ?? .None) is .Some(o) {
+        let why: Option<str> = try { apply_op(mut t, mut asks, o)?; .None } catch {
+            std.json.Bad { expected, .. } => .Some("expected $expected")
+            Fault { msg } => .Some(msg)
+        }
+        if why is .Some(w) {
+            errs += 1
+            if errs <= MAX_ERRS { put_err(mut out, "seq $seq op $i: $w") }
+        }
+        i += 1
+    }
+    if errs > MAX_ERRS { put_err(mut out, "seq $seq: ${errs - MAX_ERRS} more ops refused") }
+    t.seq = seq
+    asks.seq = .Some(seq)
+}

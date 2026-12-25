@@ -1,0 +1,285 @@
+{
+ "kind": "counter",
+ "app": "counter-electrobun",
+ "n": 2,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 2.26,
+  "availableMb": 7963,
+  "swapUsedMb": 9792,
+  "busy": 0.038
+ },
+ "after": {
+  "load1": 3.98,
+  "availableMb": 8121,
+  "swapUsedMb": 10834
+ },
+ "noisy": false,
+ "marks": {
+  "window": 547.52,
+  "content": 1148.68,
+  "settled": 1148.68,
+  "captures": 117,
+  "longestGapMs": 26.335
+ },
+ "idleSeconds": 30,
+ "memory": {
+  "pssKb": 170435,
+  "swapPssKb": 0,
+  "ussKb": 143644,
+  "gpuKb": 37076,
+  "cgroupKb": 239396,
+  "processes": [
+   {
+    "pid": 822377,
+    "name": "launcher",
+    "pssKb": 413,
+    "swapPssKb": 0,
+    "ussKb": 404,
+    "anonKb": 404,
+    "fileKb": 9,
+    "shmemKb": 0,
+    "gpuKb": 0
+   },
+   {
+    "pid": 822403,
+    "name": "bun",
+    "pssKb": 63735,
+    "swapPssKb": 0,
+    "ussKb": 52844,
+    "anonKb": 44952,
+    "fileKb": 18679,
+    "shmemKb": 104,
+    "gpuKb": 7424
+   },
+   {
+    "pid": 822428,
+    "name": "WebKitNetworkProcess",
+    "pssKb": 28434,
+    "swapPssKb": 0,
+    "ussKb": 23072,
+    "anonKb": 23004,
+    "fileKb": 5430,
+    "shmemKb": 0,
+    "gpuKb": 0
+   },
+   {
+    "pid": 822430,
+    "name": "WebKitWebProcess",
+    "pssKb": 77853,
+    "swapPssKb": 0,
+    "ussKb": 67324,
+    "anonKb": 52928,
+    "fileKb": 24873,
+    "shmemKb": 52,
+    "gpuKb": 29652
+   }
+  ],
+  "outside": [
+   {
+    "name": "dbus-daemon",
+    "pssKb": 59
+   },
+   {
+    "name": "dconf-service",
+    "pssKb": 44
+   },
+   {
+    "name": "Xwayland",
+    "pssKb": 21707
+   },
+   {
+    "name": "at-spi-bus-launcher",
+    "pssKb": 77
+   },
+   {
+    "name": "dbus-broker-launch",
+    "pssKb": 82
+   },
+   {
+    "name": "dbus-broker",
+    "pssKb": 82
+   },
+   {
+    "name": "xdg-desktop-portal",
+    "pssKb": 201
+   },
+   {
+    "name": "xdg-permission-store",
+    "pssKb": 43
+   },
+   {
+    "name": "xdg-document-portal",
+    "pssKb": 53
+   },
+   {
+    "name": "wl-copy",
+    "pssKb": 187
+   }
+  ],
+  "system": {
+   "files": 174,
+   "bytes": 510219594,
+   "biggest": [
+    [
+     "/usr/lib/libLLVM.so.23.1",
+     153667328
+    ],
+    [
+     "/usr/lib/libwebkit2gtk-4.1.so.0.24.6",
+     94945760
+    ],
+    [
+     "/usr/lib/libgallium-26.3.1-arch3.4.so",
+     65682536
+    ],
+    [
+     "/usr/lib/libjavascriptcoregtk-4.1.so.0.11.10",
+     39897608
+    ],
+    [
+     "/usr/lib/libicudata.so.78.3",
+     33112920
+    ],
+    [
+     "/usr/lib/libaom.so.3.15.3",
+     8654688
+    ],
+    [
+     "/usr/lib/libgtk-3.so.0.2420.32",
+     8139352
+    ],
+    [
+     "/usr/lib/libSvtAv1Enc.so.4.2.0",
+     7216816
+    ],
+    [
+     "/usr/lib/libcrypto.so.4",
+     6011056
+    ],
+    [
+     "/usr/lib/libjxl.so.0.13.0",
+     5773336
+    ],
+    [
+     "/usr/lib/libglycin-2.so.0",
+     4774504
+    ],
+    [
+     "/usr/lib/libicui18n.so.78.3",
+     3975728
+    ]
+   ]
+  }
+ },
+ "presses": [
+  {
+   "down": 396124053764014,
+   "up": 396124083927546,
+   "seen": 0
+  },
+  {
+   "down": 396126394285534,
+   "up": 396126424235212,
+   "seen": 396126461856174
+  },
+  {
+   "down": 396126806788914,
+   "up": 396126836794220,
+   "seen": 396126858433523
+  },
+  {
+   "down": 396127177436216,
+   "up": 396127207441532,
+   "seen": 396127242603479
+  },
+  {
+   "down": 396127559545999,
+   "up": 396127589517809,
+   "seen": 396127608371865
+  },
+  {
+   "down": 396127927852858,
+   "up": 396127957863893,
+   "seen": 396127992159631
+  },
+  {
+   "down": 396128309517193,
+   "up": 396128339514276,
+   "seen": 396128359202565
+  },
+  {
+   "down": 396128670958644,
+   "up": 396128700955345,
+   "seen": 396128726322173
+  },
+  {
+   "down": 396129044268239,
+   "up": 396129074240939,
+   "seen": 396129093426832
+  },
+  {
+   "down": 396129404947984,
+   "up": 396129435094925,
+   "seen": 396129460531550
+  },
+  {
+   "down": 396129767124031,
+   "up": 396129797248600,
+   "seen": 396129828010328
+  },
+  {
+   "down": 396130137529645,
+   "up": 396130167446517,
+   "seen": 396130195565388
+  },
+  {
+   "down": 396130513609400,
+   "up": 396130543586959,
+   "seen": 396130562022409
+  },
+  {
+   "down": 396130870422697,
+   "up": 396130900420940,
+   "seen": 396130911878426
+  },
+  {
+   "down": 396131228417422,
+   "up": 396131258391372,
+   "seen": 396131278936627
+  },
+  {
+   "down": 396131592772672,
+   "up": 396131622772462,
+   "seen": 396131646021196
+  },
+  {
+   "down": 396131958514509,
+   "up": 396131988610816,
+   "seen": 396132013075724
+  },
+  {
+   "down": 396132329148882,
+   "up": 396132359157214,
+   "seen": 396132379854626
+  },
+  {
+   "down": 396132685900585,
+   "up": 396132715859393,
+   "seen": 396132733348197
+  },
+  {
+   "down": 396133035895989,
+   "up": 396133065953937,
+   "seen": 396133096912058
+  }
+ ],
+ "xwayland": true
+}

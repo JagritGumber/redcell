@@ -1,0 +1,227 @@
+Keys nobody used (on_window_key), hand cursor and Tab order (control_hints), caret kept when the app rewrites a field.
+--- a/pkg/ui/field/field.blood	2026-12-25 12:55:21.859157774 +0530
++++ b/pkg/ui/field/field.blood	2026-12-25 12:55:21.879261478 +0530
+@@ -62,6 +62,8 @@
+     last_edit_ns: u64 = 0
+     pointer: FieldPointer = FieldPointer {}
+     line: FieldLine = FieldLine {}
++    /// nochrome: the length before the app last replaced the value, until the next edit.
++    rewrote: Option<u64> = .None
+ }
+ 
+ /// A single undo history cannot retain an unbounded number of large pastes.
+@@ -207,6 +209,7 @@
+     f.group = kind
+     f.last_edit_ns = ns
+     f.value = field_splice(f.value, lo, hi, text)
++    f.rewrote = .None
+     f.rev += 1
+     // A joiner or regional indicator can merge both sides of the edit.
+     let caret = field_boundary(f.value, lo + text.len, true)
+--- a/pkg/ui/routing/routes.blood	2026-12-25 12:55:21.860880737 +0530
++++ b/pkg/ui/routing/routes.blood	2026-12-25 12:55:21.879931364 +0530
+@@ -292,7 +292,7 @@
+     if target.window != r.window { return }
+     let lane: ui.authority.Lane = if h.kind is .Scroll { .Scroll } else { .Control }
+     add_region(mut r, h.overlay, ui.authority.Region { lane, target: .Some(target), ..area })
+-    if h.kind is .Button { r.staged.tabs.push(target) }
++    if h.kind is .Button && !is_tab_skip_node(decl, h.node.to_u64()) { r.staged.tabs.push(target) }
+     if h.kind is .Scroll {
+         r.staged.scrolls.push(laid_scroll_range(decl, laid, h.node.to_u64(), h.id))
+     } else if target.action == Action.Field.to_u32() {
+--- a/pkg/ui/slab/field.blood	2026-12-25 12:55:21.853415729 +0530
++++ b/pkg/ui/slab/field.blood	2026-12-25 12:55:21.874167582 +0530
+@@ -531,7 +531,11 @@
+                 } else { false }
+                 w.eph.declared_selection = .Some(next)
+                 w.eph.deferred_selection = .None
+-                let clamped = clamp_field_selection(w, id, f.selection)
++                // nochrome: a caret inside the text keeps its place when the app rewrites the value.
++                let kept: ui.FieldSelection = if f.rewrote is .Some(was) && w.eph.caret is .Some(c) && c.field == id && c.at.to_u64() < was {
++                    ui.FieldSelection { anchor: c.at.to_u64(), caret: c.at.to_u64() }
++                } else { f.selection }
++                let clamped = clamp_field_selection(w, id, kept)
+                 let moved = sync_field_eph(mut w, id, clamped)
+                 return canceled || moved
+             }
+--- a/pkg/ui/step.blood	2026-12-25 12:55:21.839414236 +0530
++++ b/pkg/ui/step.blood	2026-12-25 12:55:21.880609707 +0530
+@@ -161,6 +161,10 @@
+     /// True iff the latest `Input.Key` ran a binding, was taken by an `on_input` handler or did
+     /// something built in, so a host can leave a key nobody wanted (such as Android's Back) to the system.
+     pub key_handled: bool = false
++    /// nochrome: a key press nothing used, on its way to `View.on_window_key`.
++    window_key: Option<(ui.KeyIn, ui.Mods)> = .None
++    /// nochrome: the control the cursor shape was last set for.
++    cursor_for: Option<ui.Id> = .None
+     /// Set when an effect asked to enter or leave full screen; the next step hands it to the shell.
+     fullscreen: bool
+     /// Field clipboard last written by Cmd+C/Cmd+X and read by Cmd+V.
+@@ -2354,6 +2358,13 @@
+             d.need = d.need.join(need)
+             match move action {
+                 ui.InputAction.Done => {
++                    if w.window_key is .Some((key, mods)) {
++                        w.window_key = .None
++                        if !w.quit {
++                            let ev = make_focus_ev(.Key { key, repeat: d.input_meta.repeat }, ui.Rect.zero(), mods, d.input_meta.time_ns)
++                            return start_probe(mut d, mut w, WINDOW_KEY, .NotifyOnly, move ev)
++                        }
++                    }
+                     if w.quit {
+                         w.input_stashed = .None
+                         w.input_pending_msg.clear()
+@@ -4166,6 +4177,11 @@
+                 own_key(mut w, key, mods)
+             }
+             w.key_handled = !(kn is .Idle && act is .Done)
++            // nochrome: a caret key that cannot move and a rejected character still belong to the field.
++            let chord = mods.cmd || mods.ctrl
++            let typing = ui.engine.focused_single_field(w) is .Some
++                && (!(ui.edit_key(key, mods) is .Pass) || (!chord && key is ui.KeyIn.Char { .. } | ui.KeyIn.Space | ui.KeyIn.Enter))
++            if !w.key_handled && !typing && !(key is ui.KeyIn.Hotkey { .. }) { w.window_key = .Some((key, mods)) }
+             (kn.join(paint_if(reveal)), move act)
+         }
+         ui.Input.Preedit { text, cursor_start, cursor_end } => {
+--- a/pkg/ui/view.blood	2026-12-25 12:55:21.841157782 +0530
++++ b/pkg/ui/view.blood	2026-12-25 12:55:21.866157770 +0530
+@@ -1748,6 +1748,23 @@
+     }
+ }
+ 
++/// nochrome: hears every key press that no binding, control or text field used.
++@inline
++pub fn View.on_window_key<Msg>(mut v: ui.View<Msg>, send: |ui.KeyIn, ui.Mods| -> Msg) {
++    if ui.engine.take_window_key(mut v) is .Some((key, mods)) {
++        v.reply = .Some(send(key, mods))
++        v.input_reply = ui.engine.INPUT_REPLY_SEND
++    }
++}
++
++/// nochrome: how the pointer and Tab treat the target node of `on_click`.
++pub fn View.control_hints<Msg>(mut v: ui.View<Msg>, hand: bool, tab_skip: bool) {
++    let .Some(node) = last_scoped_node(v) else { return }
++    if !hand && !tab_skip { return }
++    ui.engine.insert_mark_sorted(mut v.decl, ui.engine.Mark { node, hand, tab_skip, flags: 0u8, value_at: 0u32, value_len: 0u32 })
++    v.memo_edit(node.to_u64())
++}
++
+ /// A headless toggle switch exposing `Role.Switch` and `CHECKED` state; sends
+ /// `on_toggle(!checked)` when activated by pointer press, Enter or Space, or accessibility press.
+ pub fn View.toggle<Msg>(mut v: ui.View<Msg>, key: str, label: str, checked: bool, on_toggle: fn(bool) -> Msg) {
+@@ -1790,6 +1807,8 @@
+     value_len: u32 = 0
+     read_only: bool = false
+     editor: Option<EditorTarget> = .None
++    /// nochrome: `TextField.rewrote`.
++    rewrote: Option<u64> = .None
+ }
+ 
+ pub struct FieldRequest {
+@@ -1817,6 +1836,9 @@
+ priv enum MarkKind {
+     Draggable
+     InputHandler
++    Hand
++    TabSkip
++    Field
+ }
+ 
+ /// Lower bound of `target` in preorder-sorted `d.marks`.
+@@ -1842,6 +1864,9 @@
+         let matched = match kind {
+             .Draggable => d.marks[i].draggable
+             .InputHandler => d.marks[i].input_handler
++            .Hand => d.marks[i].hand
++            .TabSkip => d.marks[i].tab_skip
++            .Field => d.marks[i].field_label is .Some(_)
+         }
+         if matched { return true }
+         i = i + 1u64
+@@ -1860,6 +1885,26 @@
+     has_node_mark(d, node, .InputHandler)
+ }
+ 
++@budget(max_heap_allocs: 0)
++fn is_tab_skip_node(d: ui.engine.Decl, node: u64) -> bool { has_node_mark(d, node, .TabSkip) }
++
++/// nochrome: the cursor over control `id`. The hand is inherited, as in CSS; a field has the text beam.
++@budget(max_heap_allocs: 0)
++fn cursor_over(d: ui.engine.Decl, id: ui.Id) -> ui.PointerCursor {
++    if id.is_none() { return .Default }
++    let .Some(at) = d.find(id) else { return .Default }
++    if has_node_mark(d, at.to_u64(), .Field) { return .Text }
++    loop (n: u32 = at) {
++        if has_node_mark(d, n.to_u64(), .Hand) { break .Pointer }
++        let up = d.parent[n.to_u64()]
++        if up == ui.NO_NODE || up >= n { break .Default }
++        continue(up)
++    }
++}
++
++/// nochrome: the `InputRequest.key` of a key press nobody used.
++pub const WINDOW_KEY: u64 = 1u64
++
+ /// Inserts `m` into `d.marks` preserving non-decreasing `node` preorder (O(1) fast path when
+ /// appending at the back, keeping declaration order among marks on the same `node`).
+ pub fn insert_mark_sorted(mut d: ui.engine.Decl, m: ui.engine.Mark) {
+@@ -1996,6 +2041,19 @@
+     }
+ }
+ 
++@budget(max_heap_allocs: 0)
++pub fn take_window_key<Msg>(mut v: ui.View<Msg>) -> Option<(ui.KeyIn, ui.Mods)> {
++    let hit: Option<(ui.KeyIn, ui.Mods)> = match v.input_request {
++        .Some(r) => if r.key == WINDOW_KEY && r.event.kind is .Key { key, .. } { .Some((key, r.event.mods)) } else { .None }
++        .None => .None
++    }
++    if hit is .Some(_) {
++        v.input_request = .None
++        v.request_consumed = true
++    }
++    hit
++}
++
+ /// Saved `SimpleFieldBook` watermark taken when entering `View.scope`, so a caught failure
+ /// inside a child scope (body or `wrap`) rolls back only that scope's mutations without
+ /// disarming the enclosing outer frame.
+@@ -2463,10 +2521,13 @@
+         let clean = ui.field_single_line(value)
+         if !std.bytes.eq(f.value, clean) {
+             if existed { book.record_rollback(idx, f) }
++            let was = f.value.len()
+             f.set(clean)
++            if existed { f.rewrote = .Some(was) }
+         }
+     }
+     declare_field_styled(mut v, key, label, w, h, font, style_slot, f.value, f.selection, f.rev, .SingleLine, f.read_only)
++    v.fields[v.fields.len() - 1].rewrote = f.rewrote
+     let emitted: Option<str> = if v.request is .Some(_) {
+         let change = take_field_change(mut v, f)
+         if change is .Some(item) {
+@@ -2942,6 +3003,10 @@
+     decorative: bool = false
+     draggable: bool = false
+     input_handler: bool = false
++    /// nochrome: shows the hand cursor.
++    hand: bool = false
++    /// nochrome: takes focus from the pointer but not from Tab.
++    tab_skip: bool = false
+     flags: u8
+     value_at: u32
+     value_len: u32
+--- a/pkg/ui/window/core.blood	2026-12-25 12:55:21.852157777 +0530
++++ b/pkg/ui/window/core.blood	2026-12-25 12:55:21.873342293 +0530
+@@ -636,6 +636,12 @@
+ 
+ priv fn route_finish_dispatch<Msg>(sh: ui.Window, mut w: ui.Scene<Msg>) -> u8 needs { ui.WindowHost } {
+     sync_field_clipboard_out(mut w, sh.core.host_handle())
++    // nochrome: the cursor follows the hovered control.
++    let hover = w.hovered()
++    if w.cursor_for != .Some(hover) {
++        let shape = cursor_over(w.slab.v.decl, hover)
++        if ui.WindowHost.set_cursor(sh.core.host_handle(), shape.raw()) == 1u64 { w.cursor_for = .Some(hover) }
++    }
+     if !w.quit { RT_ALIVE } else { 0u8 }
+ }
+ 

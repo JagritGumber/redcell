@@ -1,0 +1,9 @@
+node_modules/
+.toolchain/
+.cache/
+vendor/
+dist/
+native/pkg/
+.blood/
+bench/raw/*.png
+fresh/

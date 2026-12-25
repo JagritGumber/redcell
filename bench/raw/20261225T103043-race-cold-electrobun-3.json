@@ -1,0 +1,36 @@
+{
+ "kind": "race-cold",
+ "app": "electrobun",
+ "n": 3,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 3.73,
+  "availableMb": 7954,
+  "swapUsedMb": 10050,
+  "busy": 0.058
+ },
+ "after": {
+  "load1": 3.73,
+  "availableMb": 7720,
+  "swapUsedMb": 10105
+ },
+ "noisy": false,
+ "marks": {
+  "window": 397.85,
+  "content": 949.43,
+  "settled": 1048,
+  "captures": 112,
+  "longestGapMs": 20.173
+ },
+ "cache": {
+  "beforeKb": 89068,
+  "afterKb": 0
+ }
+}

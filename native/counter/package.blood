@@ -1,0 +1,8 @@
+Package {
+    name: "counter"
+    entry: "counter.main"
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+    ]
+}

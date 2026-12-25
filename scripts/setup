@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Fetches the pinned toolchain into vendor/ (git-ignored). Needs the programs below, clang 19 or newer, and a
+# stable Rust if you want the smaller wgpu-native. Installs nothing outside this folder.
+set -euo pipefail; cd "$(dirname "$0")/.."; V=0.0.22; W=v29.0.1.1; mkdir -p vendor/dl vendor/toolchain vendor/wgpu
+for c in git curl unzip patch clang strip flock systemd-run bun; do command -v $c >/dev/null || miss="${miss:-} $c"; done
+[ -z "${miss:-}" ] || { echo "setup needs these programs first:$miss" >&2; exit 1; }
+at() { [ "$(git -C "$1" rev-parse HEAD)" = "$2" ] || { echo "$1 is not at the pinned commit $2" >&2; exit 1; }; }
+[ -d vendor/blood ] || git clone --filter=blob:none --branch v$V https://github.com/anomalyco/blood.git vendor/blood
+at vendor/blood 0d07ddcf89721ce27cff19f8a346029fc0f28937
+if [ ! -x vendor/toolchain/blood ]; then
+  B=https://github.com/anomalyco/blood/releases/download/v$V; A=blood-$V-linux-x86_64.tar.gz
+  curl -fsSL -o vendor/dl/$A $B/$A
+  echo "f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b  vendor/dl/$A" | sha256sum -c
+  tar -xzf vendor/dl/$A -C vendor/toolchain
+fi
+if [ ! -f vendor/wgpu/lib/libwgpu_native.so ]; then
+  Z=wgpu-linux-x86_64-release.zip
+  curl -fsSL -o vendor/dl/$Z https://github.com/gfx-rs/wgpu-native/releases/download/$W/$Z
+  echo "95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a  vendor/dl/$Z" | sha256sum -c
+  unzip -qo vendor/dl/$Z -d vendor/wgpu
+fi
+# RUSTUP_AUTO_INSTALL=0: a rustup without a stable toolchain must not download one into the home folder.
+export RUSTUP_AUTO_INSTALL=0
+if [ -d vendor/wgpu-small/lib ]; then :
+elif ! RUSTUP_TOOLCHAIN=stable cargo --version >/dev/null 2>&1; then
+  echo "no stable Rust found: using the official wgpu-native, which is larger"
+else
+  [ -d vendor/dl/wgpu-native-src ] || git clone -q --depth 1 -b $W --recurse-submodules --shallow-submodules https://github.com/gfx-rs/wgpu-native vendor/dl/wgpu-native-src
+  at vendor/dl/wgpu-native-src 6aed50955d934ac36049ba8d002034841633ae02
+  scripts/build-wgpu
+fi
+source scripts/env.sh; bun install; scripts/sync-pkg; echo "ready: bun run start"

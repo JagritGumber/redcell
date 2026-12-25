@@ -1,0 +1,74 @@
+{
+ "kind": "size",
+ "app": "counter-electrobun",
+ "n": 1,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "bytes": 144665704,
+ "mediaBytes": 0,
+ "files": 21,
+ "zstdBytes": 48781311,
+ "zstdLevel": 19,
+ "parts": [
+  {
+   "part": "dist/electrobun/Counter/bin",
+   "bytes": 130577064
+  },
+  {
+   "part": "dist/electrobun/Counter/Resources",
+   "bytes": 13586726
+  },
+  {
+   "part": "dist/electrobun/lib/libayatana-ido3-0.4.so.0",
+   "bytes": 157656
+  },
+  {
+   "part": "dist/electrobun/lib/libdbusmenu-glib.so.4",
+   "bytes": 116704
+  },
+  {
+   "part": "dist/electrobun/lib/libayatana-indicator3.so.7",
+   "bytes": 79952
+  },
+  {
+   "part": "dist/electrobun/lib/libdbusmenu-gtk3.so.4",
+   "bytes": 75728
+  },
+  {
+   "part": "dist/electrobun/lib/libayatana-appindicator3.so.1",
+   "bytes": 71728
+  },
+  {
+   "part": "dist/electrobun/Counter/Counter.desktop",
+   "bytes": 146
+  }
+ ],
+ "systemPackages": [
+  {
+   "name": "webkit2gtk-4.1",
+   "version": "2.54.3-1",
+   "installed": "137.09 MiB"
+  },
+  {
+   "name": "gtk3",
+   "version": "1:3.24.52-2.1",
+   "installed": "53.90 MiB"
+  },
+  {
+   "name": "libsoup3",
+   "version": "3.8.1-1.1",
+   "installed": "2.14 MiB"
+  },
+  {
+   "name": "gst-plugins-base-libs",
+   "version": "1.28.9-3.1",
+   "installed": "13.87 MiB"
+  }
+ ]
+}

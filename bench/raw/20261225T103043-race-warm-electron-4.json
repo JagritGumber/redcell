@@ -1,0 +1,32 @@
+{
+ "kind": "race-warm",
+ "app": "electron",
+ "n": 4,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 3.6,
+  "availableMb": 7500,
+  "swapUsedMb": 9270,
+  "busy": 0.098
+ },
+ "after": {
+  "load1": 3.31,
+  "availableMb": 7478,
+  "swapUsedMb": 9268
+ },
+ "noisy": false,
+ "marks": {
+  "window": 610.26,
+  "content": 677.19,
+  "settled": 677.19,
+  "captures": 87,
+  "longestGapMs": 20.194
+ }
+}

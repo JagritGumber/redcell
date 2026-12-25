@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Copy the pinned Blood packages the host needs into native/pkg, then apply native/patches/*.patch.
+set -euo pipefail; cd "$(dirname "$0")/.."
+rm -rf native/pkg; mkdir -p native/pkg/ui native/patches
+S=vendor/blood/pkg
+cp -r $S/{abi,color,xml,image,svg} native/pkg/
+cp $S/ui/* native/pkg/ui/ 2>/dev/null || true
+for d in app authority doc handoff render_plan tokens linux mac host window slab motion text gpu kit field routing session inspect; do cp -r $S/ui/$d native/pkg/ui/; done
+find native/pkg -name '*_tests.blood' -delete
+# Test-only dependencies and batches go with the test files removed above.
+find native/pkg -name package.blood -exec sed -i '/test_deps:/d; /Batch { name: "tests"/d' {} +
+shopt -s nullglob; for p in native/patches/*.patch; do patch -s -p1 -d native < "$p"; echo "applied $p"; done

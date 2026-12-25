@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Builds the release: dist/kiln/{kiln,host,lib/,assets/}. Pass --host-only to rebuild just the Blood host.
+set -euo pipefail; cd "$(dirname "$0")/.."; source scripts/env.sh
+O=dist/kiln; mkdir -p $O/lib
+[ -d native/pkg/ui ] || scripts/sync-pkg
+( cd native && "$NC_ROOT/scripts/heavy" blood build host.main --release -o "$NC_ROOT/$O/host.new" )
+strip $O/host.new; mv $O/host.new $O/host
+# Replaced by rename: a running app has the old file mapped.
+cp "$NC_WGPU/lib/libwgpu_native.so" $O/lib/new; strip --strip-unneeded $O/lib/new; mv $O/lib/new $O/lib/libwgpu_native.so
+[ "${1:-}" = --host-only ] && exit 0
+rm -rf $O/assets; cp -r assets $O/assets; rm -f $O/assets/icons.ts
+NODE_ENV=production scripts/heavy bun build apps/player/src/native.tsx --compile --minify --bytecode --format=esm \
+  --define 'process.env.NODE_ENV="production"' --compile-exec-argv="--smol" \
+  --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile $O/kiln
+du -sh $O/kiln $O/host $O/lib $O/assets

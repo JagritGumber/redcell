@@ -1,0 +1,686 @@
+namespace host
+
+/// Builds a tree by hand, draws it headless, and checks rectangles against what CSS flexbox gives.
+/// The test font is 0.5em wide per character and 1.2em tall, like the bundled families.
+priv struct Page { t: Tree, m: Media, next: u32 = 1 }
+
+priv fn page() -> Page { Page { t: Tree { nodes: Map.new(), styles: Map.new() }, m: Media.new() }.rooted() }
+
+priv fn Page.rooted(move p: Page) -> Page {
+    let q = move p
+    q.t.nodes.insert(0, Node { id: 0, tag: .Box })
+    q
+}
+
+priv fn Page.add(mut p: Page, parent: u32, move n: Node, s: Spec) -> u32 {
+    let id = p.next
+    p.next += 1
+    p.t.styles.insert(id, s)
+    let it = move n
+    it.id = id
+    it.parent = parent
+    it.style = id
+    p.t.nodes.insert(id, move it)
+    let up = p.t.nodes.get(parent) ?? Node { id: 0, tag: .Box }
+    up.kids.push(id)
+    p.t.nodes.insert(parent, move up)
+    id
+}
+
+priv fn Page.div(mut p: Page, parent: u32, s: Spec) -> u32 { p.add(parent, Node { id: 0, tag: .Box }, s) }
+
+priv fn Page.say(mut p: Page, parent: u32, text: str) -> u32 {
+    p.add(parent, Node { id: 0, tag: .Text, text: text.clone() }, Spec {})
+}
+
+priv fn Page.restyle(mut p: Page, id: u32, s: Spec) { p.t.styles.insert(id, s) }
+
+priv fn paint_page(p: Page, mut v: ui.View<Msg>) { draw(p.t, p.m, mut v) }
+
+priv fn type_metrics() -> ui.OutlineText { ui.OutlineText { advance: 6.5, line: 15.6, ascent: 12.35 } }
+
+priv fn open_page() -> ui.Scene<Msg> {
+    let w = ui.Scene.open<Msg>(64, 400.0, 300.0)
+    w.prefer(.Instant)
+    w
+}
+
+priv fn shot(p: Page) -> ui.Scene<Msg> {
+    let w = open_page()
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    w
+}
+
+priv fn near(a: f32, b: f32) -> bool { (a - b).abs() < 0.02 }
+
+/// The rectangle of element `id`, or the difference as text. Empty when it matches.
+priv fn off_by(w: ui.Scene<Msg>, id: u32, x: f32, y: f32, wide: f32, tall: f32) -> str {
+    let .Some(r) = w.rect_of(node_key(id)) else { return "missing" }
+    if near(r.x, x) && near(r.y, y) && near(r.w, wide) && near(r.h, tall) { return "" }
+    "got ${r.x} ${r.y} ${r.w} ${r.h}"
+}
+
+/// Paint order of a declared node; the largest number when it is missing.
+priv fn rank_of(w: ui.Scene<Msg>, id: u32) -> u64 { (w.slab.v.decl.find(node_key(id)) ?? ui.NO_NODE).to_u64() }
+
+priv fn style_at(w: ui.Scene<Msg>, id: ui.Id) -> ui.Style {
+    let .Some(i) = w.slab.v.decl.find(id) else { return ui.Style {} }
+    w.slab.v.decl.style_of(i.to_u64())
+}
+
+const ALL8: Edges = Edges { t: 8.0, r: 8.0, b: 8.0, l: 8.0 }
+
+test "row: grow takes what fixed siblings leave" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, gx: 10.0, h: .Some(50.0), p: .Some(ALL8) })
+    let a = p.div(row, Spec { w: .Some(40.0) })
+    let b = p.div(row, Spec { grow: true })
+    let c = p.div(row, Spec { w: .Some(60.0), h: .Some(20.0) })
+    let w = shot(p)
+    assert off_by(w, row, 0.0, 0.0, 400.0, 50.0) == ""
+    assert off_by(w, a, 8.0, 8.0, 40.0, 34.0) == ""
+    assert off_by(w, b, 58.0, 8.0, 264.0, 34.0) == ""
+    assert off_by(w, c, 332.0, 8.0, 60.0, 20.0) == ""
+}
+
+test "row: two growers share equally" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, gx: 20.0, h: .Some(10.0) })
+    let a = p.div(row, Spec { grow: true })
+    let b = p.div(row, Spec { grow: true })
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 0.0, 190.0, 10.0) == "" && off_by(w, b, 210.0, 0.0, 190.0, 10.0) == ""
+}
+
+test "nested stretch: a row in a full column stretches its panes" {
+    let p = page()
+    let app = p.div(0, Spec { d: .Col, hp: .Some(100.0) })
+    let head = p.div(app, Spec { h: .Some(40.0) })
+    let body = p.div(app, Spec { d: .Row, grow: true })
+    let side = p.div(body, Spec { w: .Some(100.0) })
+    let main = p.div(body, Spec { d: .Col, grow: true })
+    let inner = p.div(main, Spec { grow: true })
+    let w = shot(p)
+    assert off_by(w, head, 0.0, 0.0, 400.0, 40.0) == ""
+    assert off_by(w, side, 0.0, 40.0, 100.0, 260.0) == ""
+    assert off_by(w, inner, 100.0, 40.0, 300.0, 260.0) == ""
+}
+
+test "row: justify between, around, evenly, end" {
+    let xs: [f32; 8] = [0.0, 360.0, 80.0, 280.0, 106.667, 253.333, 320.0, 360.0]
+    let kinds: [Main; 4] = [.Between, .Around, .Evenly, .End]
+    for i in 0..4 {
+        let p = page()
+        let row = p.div(0, Spec { d: .Row, jc: kinds[i] })
+        let a = p.div(row, Spec { w: .Some(40.0), h: .Some(10.0) })
+        let b = p.div(row, Spec { w: .Some(40.0), h: .Some(10.0) })
+        let w = shot(p)
+        assert off_by(w, a, xs[i * 2], 0.0, 40.0, 10.0) == ""
+        assert off_by(w, b, xs[i * 2 + 1], 0.0, 40.0, 10.0) == ""
+    }
+}
+
+test "column: centred on both axes, children hug" {
+    let p = page()
+    let col = p.div(0, Spec { d: .Col, ai: .Center, jc: .Center, gy: 10.0, hp: .Some(100.0) })
+    let a = p.div(col, Spec { w: .Some(100.0), h: .Some(50.0) })
+    let b = p.div(col, Spec {})
+    let _ = p.say(b, "abcde")
+    let w = shot(p)
+    assert off_by(w, a, 150.0, 108.0, 100.0, 50.0) == ""
+    assert off_by(w, b, 180.0, 168.0, 40.0, 24.0) == ""
+}
+
+test "column: self-end, self-center and self-stretch override items" {
+    let p = page()
+    let col = p.div(0, Spec { d: .Col, ai: .Start })
+    let a = p.div(col, Spec { w: .Some(50.0), h: .Some(10.0), self_: .End })
+    let b = p.div(col, Spec { w: .Some(50.0), h: .Some(10.0), self_: .Center })
+    let c = p.div(col, Spec { h: .Some(10.0), self_: .Stretch })
+    let w = shot(p)
+    assert off_by(w, a, 350.0, 0.0, 50.0, 10.0) == ""
+    assert off_by(w, b, 175.0, 10.0, 50.0, 10.0) == ""
+    assert off_by(w, c, 0.0, 20.0, 400.0, 10.0) == ""
+}
+
+test "row: self-center in a stretching row" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, h: .Some(60.0) })
+    let a = p.div(row, Spec { w: .Some(20.0), h: .Some(20.0), self_: .Center })
+    let b = p.div(row, Spec { grow: true })
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 20.0, 20.0, 20.0) == "" && off_by(w, b, 20.0, 0.0, 380.0, 60.0) == ""
+}
+
+test "percent widths: exact with gaps, in blocks and in rows" {
+    let p = page()
+    let bar = p.div(0, Spec { h: .Some(4.0) })
+    let done = p.add(bar, Node { id: 0, tag: .Box, wp: .Some(43.0) }, Spec { hp: .Some(100.0) })
+    let row = p.div(0, Spec { d: .Row, gx: 20.0, h: .Some(10.0) })
+    let a = p.div(row, Spec { wp: .Some(25.0) })
+    let b = p.div(row, Spec { wp: .Some(50.0) })
+    let c = p.div(row, Spec { grow: true })
+    let w = shot(p)
+    assert off_by(w, done, 0.0, 0.0, 172.0, 4.0) == ""
+    assert off_by(w, a, 0.0, 4.0, 100.0, 10.0) == ""
+    assert off_by(w, b, 120.0, 4.0, 200.0, 10.0) == ""
+    assert off_by(w, c, 340.0, 4.0, 60.0, 10.0) == ""
+}
+
+test "percent widths: halves with a gap shrink to fit" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, gx: 20.0, h: .Some(10.0) })
+    let a = p.div(row, Spec { wp: .Some(50.0) })
+    let b = p.div(row, Spec { wp: .Some(50.0) })
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 0.0, 190.0, 10.0) == "" && off_by(w, b, 210.0, 0.0, 190.0, 10.0) == ""
+}
+
+test "percent heights: bars on the floor of a row" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, ai: .End, gx: 2.0, h: .Some(40.0) })
+    let a = p.add(row, Node { id: 0, tag: .Box, hp: .Some(25.0) }, Spec { w: .Some(4.0) })
+    let b = p.add(row, Node { id: 0, tag: .Box, hp: .Some(80.0) }, Spec { w: .Some(4.0) })
+    let col = p.div(0, Spec { h: .Some(100.0) })
+    let third = p.div(col, Spec { hp: .Some(30.0) })
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 30.0, 4.0, 10.0) == "" && off_by(w, b, 6.0, 8.0, 4.0, 32.0) == ""
+    assert off_by(w, third, 0.0, 40.0, 400.0, 30.0) == ""
+}
+
+test "absolute: corner badge hanging out, and inset-0" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, p: .Some(ALL8) })
+    let bell = p.div(row, Spec { rel: true, w: .Some(40.0), h: .Some(40.0), p: .Some(ALL8) })
+    let badge = p.div(bell, Spec { abs: true, t: .Some(-4.0), r_: .Some(-6.0), w: .Some(16.0), h: .Some(16.0) })
+    let cover = p.div(bell, Spec { abs: true, t: .Some(0.0), r_: .Some(0.0), b: .Some(0.0), l: .Some(0.0) })
+    let corner = p.div(bell, Spec { abs: true, b: .Some(2.0), l: .Some(3.0), w: .Some(10.0), h: .Some(10.0) })
+    let icon = p.div(bell, Spec { h: .Some(5.0) })
+    let w = shot(p)
+    assert off_by(w, bell, 8.0, 8.0, 40.0, 40.0) == ""
+    assert off_by(w, badge, 38.0, 4.0, 16.0, 16.0) == ""
+    assert off_by(w, cover, 8.0, 8.0, 40.0, 40.0) == ""
+    assert off_by(w, corner, 11.0, 36.0, 10.0, 10.0) == ""
+    assert off_by(w, icon, 16.0, 16.0, 24.0, 5.0) == ""
+}
+
+test "absolute: a menu wider than its hugging parent does not size it" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, ai: .Start })
+    let anchor = p.div(row, Spec { rel: true })
+    let _ = p.div(anchor, Spec { w: .Some(30.0), h: .Some(20.0) })
+    let left = p.div(anchor, Spec { abs: true, t: .Some(24.0), l: .Some(0.0), w: .Some(200.0), h: .Some(90.0) })
+    let right = p.div(anchor, Spec { abs: true, b: .Some(0.0), r_: .Some(0.0), w: .Some(20.0), h: .Some(50.0) })
+    let after = p.div(row, Spec { w: .Some(10.0), h: .Some(10.0) })
+    let w = shot(p)
+    assert off_by(w, anchor, 0.0, 0.0, 30.0, 20.0) == ""
+    assert off_by(w, left, 0.0, 24.0, 200.0, 90.0) == ""
+    assert off_by(w, right, 10.0, -30.0, 20.0, 50.0) == ""
+    assert off_by(w, after, 30.0, 0.0, 10.0, 10.0) == ""
+}
+
+test "absolute: percent width, border offset and static centring" {
+    let p = page()
+    let a = p.div(0, Spec { d: .Row, ai: .Center, jc: .Center, w: .Some(202.0), h: .Some(102.0), bw: 1.0 })
+    let half = p.div(a, Spec { abs: true, l: .Some(10.0), t: .Some(0.0), wp: .Some(50.0), h: .Some(6.0) })
+    let mid = p.div(a, Spec { abs: true, w: .Some(20.0), h: .Some(20.0) })
+    let w = shot(p)
+    assert off_by(w, half, 11.0, 1.0, 100.0, 6.0) == ""
+    assert off_by(w, mid, 91.0, 41.0, 20.0, 20.0) == ""
+}
+
+test "grid: square cards, gaps that differ" {
+    let p = page()
+    let grid = p.div(0, Spec { d: .Grid, cols: 3, gx: 20.0, gy: 8.0, p: .Some(Edges { l: 10.0, r: 10.0 }) })
+    let ids: Vec<u32> = []
+    for _ in 0..4 { ids.push(p.div(grid, Spec { sq: true })) }
+    let after = p.div(0, Spec { h: .Some(5.0) })
+    let w = shot(p)
+    assert off_by(w, ids[0], 10.0, 0.0, 113.333, 113.333) == ""
+    assert off_by(w, ids[2], 276.667, 0.0, 113.333, 113.333) == ""
+    assert off_by(w, ids[3], 10.0, 121.333, 113.333, 113.333) == ""
+    assert off_by(w, grid, 0.0, 0.0, 400.0, 234.667) == ""
+    assert off_by(w, after, 0.0, 234.667, 400.0, 5.0) == ""
+}
+
+test "grid: cards in a row are as tall as the tallest" {
+    let p = page()
+    let grid = p.div(0, Spec { d: .Grid, cols: 2, gx: 10.0, gy: 10.0 })
+    let a = p.div(grid, Spec { p: .Some(ALL8) })
+    let _ = p.div(a, Spec { h: .Some(50.0) })
+    let b = p.div(grid, Spec { p: .Some(ALL8) })
+    let _ = p.div(b, Spec { h: .Some(20.0) })
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 0.0, 195.0, 66.0) == "" && off_by(w, b, 205.0, 0.0, 195.0, 66.0) == ""
+}
+
+test "aspect-square: from a width, a height and a share" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, ai: .Start })
+    let a = p.div(row, Spec { w: .Some(30.0), sq: true })
+    let b = p.div(row, Spec { h: .Some(50.0), sq: true })
+    let c = p.div(row, Spec { grow: true, sq: true, maxw: 120.0 })
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 0.0, 30.0, 30.0) == "" && off_by(w, b, 30.0, 0.0, 50.0, 50.0) == ""
+    assert off_by(w, c, 80.0, 0.0, 120.0, 120.0) == ""
+}
+
+test "truncation: a long title inside a grow child gives way to the time" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, ai: .Center, gx: 10.0, w: .Some(200.0), h: .Some(40.0) })
+    let mid = p.div(row, Spec { d: .Col, grow: true })
+    let title = p.div(mid, Spec { trunc: true, fs: .Some(14.0), lh: .Some(20.0) })
+    let words = p.say(title, "A very long title that cannot possibly fit in here")
+    let time = p.div(row, Spec { shrink: false })
+    let _ = p.say(time, "3:45")
+    let w = shot(p)
+    assert off_by(w, time, 168.0, 8.0, 32.0, 24.0) == ""
+    assert off_by(w, mid, 0.0, 10.0, 158.0, 20.0) == ""
+    assert off_by(w, words, 0.0, 10.0, 158.0, 20.0) == ""
+}
+
+test "text: wraps at the width it gets, clamps to whole lines, and keeps its line height" {
+    let p = page()
+    let box = p.div(0, Spec { w: .Some(80.0) })
+    let one = p.div(box, Spec { lh: .Some(30.0) })
+    let _ = p.say(one, "a b")
+    let two = p.div(box, Spec { lh: .Some(19.2) })
+    let _ = p.say(two, "aaaa bbbb cccc")
+    let cut = p.div(box, Spec { lh: .Some(19.2), clamp: 2 })
+    let _ = p.say(cut, "aaaa bbbb cccc dddd eeee ffff")
+    let w = shot(p)
+    assert off_by(w, one, 0.0, 0.0, 80.0, 30.0) == ""
+    assert off_by(w, two, 0.0, 30.0, 80.0, 38.4) == ""
+    assert off_by(w, cut, 0.0, 68.4, 80.0, 40.4) == ""
+}
+
+test "text: a tight single line is as tall as its line height" {
+    let p = page()
+    let a = p.div(0, Spec { fs: .Some(40.0), lh: .Some(40.0) })
+    let _ = p.say(a, "Now playing")
+    let b = p.div(0, Spec { fs: .Some(40.0), lh: .Some(40.0) })
+    let _ = p.say(b, "Library")
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 0.0, 400.0, 40.0) == "" && off_by(w, b, 0.0, 40.0, 400.0, 40.0) == ""
+}
+
+test "text: neighbouring leaves are one run, and text among elements is one line" {
+    let p = page()
+    let a = p.div(0, Spec {})
+    let first = p.say(a, "Track ")
+    let _ = p.say(a, "12")
+    let mixed = p.div(0, Spec {})
+    let hi = p.say(mixed, "Hi")
+    let bold = p.div(mixed, Spec { fw: .Some(700) })
+    let _ = p.say(bold, "Bo")
+    let w = shot(p)
+    assert off_by(w, first, 0.0, 0.0, 400.0, 24.0) == ""
+    assert w.slab.v.decl.text_len[rank_of(w, first)] == 8
+    assert off_by(w, hi, 0.0, 24.0, 16.0, 24.0) == ""
+    assert off_by(w, bold, 16.0, 24.0, 16.0, 24.0) == ""
+}
+
+test "scroll: the list fills a column over a fixed footer" {
+    let p = page()
+    let col = p.div(0, Spec { d: .Col, hp: .Some(100.0) })
+    let list = p.div(col, Spec { grow: true, scroll_y: true, p: .Some(ALL8) })
+    let first = p.div(list, Spec { h: .Some(400.0) })
+    let last = p.div(list, Spec { h: .Some(400.0) })
+    let foot = p.div(col, Spec { h: .Some(60.0), shrink: false })
+    let w = shot(p)
+    assert off_by(w, list, 0.0, 0.0, 400.0, 240.0) == ""
+    assert off_by(w, foot, 0.0, 240.0, 400.0, 60.0) == ""
+    assert off_by(w, first, 8.0, 8.0, 384.0, 400.0) == ""
+    assert off_by(w, last, 8.0, 408.0, 384.0, 400.0) == ""
+}
+
+test "scroll: the offset survives a redraw and content is reachable to its end" {
+    let p = page()
+    let list = p.div(0, Spec { scroll_y: true, maxh: 100.0 })
+    let inside = p.div(list, Spec { h: .Some(300.0) })
+    let w = open_page()
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    assert off_by(w, list, 0.0, 0.0, 400.0, 100.0) == ""
+    let id = node_key(list).child("e").child("s")
+    assert w.eph.scroll_by(id, 150.0, 200.0, 0u64)
+    let _ = p.div(0, Spec { h: .Some(5.0) })
+    w.invalidate()
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    assert w.scroll_of(id) == 150.0
+    assert off_by(w, inside, 0.0, -150.0, 400.0, 300.0) == ""
+}
+
+test "button: hugs text and padding, no look of its own, and clicks" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, ai: .Center, h: .Some(60.0) })
+    let b = p.add(row, Node { id: 0, tag: .Button, on: ON_CLICK }, Spec { p: .Some(Edges { t: 6.0, r: 12.0, b: 6.0, l: 12.0 }) })
+    let words = p.say(b, "Play")
+    let w = shot(p)
+    assert off_by(w, b, 0.0, 12.0, 56.0, 36.0) == ""
+    assert off_by(w, words, 12.0, 18.0, 32.0, 24.0) == ""
+    let st = style_at(w, node_key(b))
+    assert st.bg is .None && st.border is .None && st.border_w == 0.0 && st.shadow_alpha == 0.0
+}
+
+test "button: icon centred in a fixed box, inline in a block, centred by the text alignment" {
+    let p = page()
+    let b = p.add(0, Node { id: 0, tag: .Button }, Spec { d: .Row, ai: .Center, jc: .Center, w: .Some(40.0), h: .Some(40.0) })
+    let icon = p.add(b, Node { id: 0, tag: .Svg }, Spec { w: .Some(16.0), h: .Some(16.0) })
+    let c = p.add(0, Node { id: 0, tag: .Button }, Spec { h: .Some(20.0) })
+    let label = p.say(c, "ok")
+    let mid = p.div(0, Spec { ta: .Some(.Center) })
+    let d = p.add(mid, Node { id: 0, tag: .Button }, Spec { w: .Some(100.0), h: .Some(20.0) })
+    let w = shot(p)
+    assert off_by(w, b, 0.0, 0.0, 40.0, 40.0) == "" && off_by(w, icon, 12.0, 12.0, 16.0, 16.0) == ""
+    assert off_by(w, c, 0.0, 40.0, 16.0, 20.0) == "" && off_by(w, label, 0.0, 38.0, 16.0, 24.0) == ""
+    assert off_by(w, d, 150.0, 60.0, 100.0, 20.0) == ""
+}
+
+test "margins: in a row, a column and on a grower" {
+    let p = page()
+    let col = p.div(0, Spec { d: .Col })
+    let a = p.div(col, Spec { h: .Some(20.0), m: Edges { t: 5.0, r: 10.0, b: 5.0, l: 20.0 } })
+    let row = p.div(col, Spec { d: .Row, h: .Some(30.0) })
+    let b = p.div(row, Spec { w: .Some(50.0), m: Edges { l: 10.0, r: 10.0 } })
+    let c = p.div(row, Spec { grow: true, m: Edges { t: 4.0, b: 4.0, r: 30.0 } })
+    let w = shot(p)
+    assert off_by(w, a, 20.0, 5.0, 370.0, 20.0) == ""
+    assert off_by(w, b, 10.0, 30.0, 50.0, 30.0) == ""
+    assert off_by(w, c, 70.0, 34.0, 300.0, 22.0) == ""
+}
+
+test "max width: a centred full-width column stops growing" {
+    let p = page()
+    let col = p.div(0, Spec { d: .Col, ai: .Center })
+    let a = p.div(col, Spec { wp: .Some(100.0), maxw: 240.0, h: .Some(10.0) })
+    let b = p.div(col, Spec { minw: 90.0, h: .Some(10.0) })
+    let w = shot(p)
+    assert off_by(w, a, 80.0, 0.0, 240.0, 10.0) == "" && off_by(w, b, 155.0, 10.0, 90.0, 10.0) == ""
+}
+
+test "border and padding: children start inside both" {
+    let p = page()
+    let a = p.div(0, Spec { w: .Some(100.0), p: .Some(ALL8), bw: 2.0 })
+    let b = p.div(a, Spec { h: .Some(10.0) })
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 0.0, 100.0, 30.0) == "" && off_by(w, b, 10.0, 10.0, 80.0, 10.0) == ""
+}
+
+test "hidden: takes no room and no gap" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, gx: 10.0 })
+    let a = p.div(row, Spec { w: .Some(20.0), h: .Some(10.0) })
+    let gone = p.div(row, Spec { w: .Some(20.0), h: .Some(10.0), hide: true })
+    let b = p.div(row, Spec { w: .Some(20.0), h: .Some(10.0) })
+    let w = shot(p)
+    assert off_by(w, a, 0.0, 0.0, 20.0, 10.0) == "" && off_by(w, b, 30.0, 0.0, 20.0, 10.0) == ""
+    assert w.rect_of(node_key(gone)) is .None
+}
+
+test "images: fill their box, keep square without a height, and take its corners" {
+    let p = page()
+    p.m.by_node.insert(2, ui.ImageId { raw: 7 })
+    let card = p.div(0, Spec { w: .Some(120.0) })
+    let art = p.add(card, Node { id: 0, tag: .Img }, Spec { wp: .Some(100.0), r: 12.0 })
+    let w = shot(p)
+    assert off_by(w, art, 0.0, 0.0, 120.0, 120.0) == ""
+    assert w.slab.v.decl.images.len() == 1
+    let i = w.slab.v.decl.images[0].node.to_u64()
+    let r = w.slab.shown.presented[i]
+    assert r.w == 120.0 && r.h == 120.0
+    assert w.slab.shown.clip_radii_at(i)[0] == 12.0
+}
+
+test "z order: over and under the flow, and by z" {
+    let p = page()
+    let a = p.div(0, Spec { rel: true, h: .Some(50.0) })
+    let high = p.div(a, Spec { abs: true, z: 10, w: .Some(1.0), h: .Some(1.0) })
+    let low = p.div(a, Spec { abs: true, w: .Some(1.0), h: .Some(1.0) })
+    let under = p.div(a, Spec { abs: true, z: -1, w: .Some(1.0), h: .Some(1.0) })
+    let text = p.div(a, Spec {})
+    let w = shot(p)
+    assert rank_of(w, under) < rank_of(w, text) && rank_of(w, text) < rank_of(w, low)
+    assert rank_of(w, low) < rank_of(w, high) && rank_of(w, high) < 100
+    let q = page()
+    let b = q.div(0, Spec { rel: true, h: .Some(50.0) })
+    let art = q.div(b, Spec { abs: true, w: .Some(1.0), h: .Some(1.0) })
+    let title = q.div(b, Spec { rel: true })
+    let u = shot(q)
+    assert rank_of(u, art) < rank_of(u, title)
+}
+
+test "colours: translucent paint matches a browser over a known colour" {
+    assert blend_over(0xFFFFFF80u32, 0x000000FFu32) == 0x808080FFu32
+    let p = page()
+    let a = p.div(0, Spec { bg: .Some(0x202020FFu32), fg: .Some(0xFFFFFFFFu32) })
+    let b = p.div(a, Spec { bg: .Some(0xFFFFFF1Au32) })
+    let t = p.say(b, "x")
+    let w = shot(p)
+    assert style_at(w, node_key(b)).bg == .Some(ui.Color.from_rgb(0x373737u32, 1.0))
+    assert style_at(w, node_key(t)).color == .Some(ui.Color.from_rgb(0xFFFFFFu32, 1.0))
+    // Half black over anything keeps half the sRGB value, which is 0.5^2.2 of the light.
+    assert near(css_color(0x00000080u32, .None).a, 0.784)
+}
+
+test "faces: weight and family pick the registered slot" {
+    let k = Ink {}
+    assert k.face() == ui.FACE_USER
+    assert k.inherit(Spec { fw: .Some(500) }).face() == ui.FACE_USER + 1
+    assert k.inherit(Spec { fw: .Some(600) }).face() == ui.FACE_USER + 2
+    assert k.inherit(Spec { fw: .Some(900) }).face() == ui.FACE_USER + 3
+    assert k.inherit(Spec { display: .Some(true) }).face() == ui.FACE_USER + 4
+    assert k.inherit(Spec { display: .Some(true), fw: .Some(700) }).face() == ui.FACE_USER + 5
+    assert k.inherit(Spec { display: .Some(true), fw: .Some(800) }).face() == ui.FACE_USER + 6
+}
+
+priv fn no_op(mut _p: Page, move _m: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> { cmds }
+
+test "hover: a group lights its descendants, a hovered row stays lit over its button" {
+    let red = 0xFF0000FFu32
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, group: true, h: .Some(40.0), hover: .Some(StatePaint { bg: .Some(red) }) })
+    let play = p.div(row, Spec { w: .Some(40.0), op: 0.0, ghover: .Some(StatePaint { op: .Some(1.0) }) })
+    let b = p.add(row, Node { id: 0, tag: .Button }, Spec { w: .Some(40.0), hover: .Some(StatePaint { fg: .Some(red) }) })
+    let word = p.say(b, "x")
+    let w = open_page()
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    assert style_at(w, node_key(row)).bg is .None && style_at(w, node_key(play)).opacity == 0.0
+    w.input_with(mut p, .Move { x: 60.0, y: 20.0 }, paint_page, no_op)
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    assert style_at(w, node_key(row)).bg == .Some(ui.Color.from_rgb(0xFF0000u32, 1.0))
+    assert style_at(w, node_key(play)).opacity == 1.0
+    assert style_at(w, node_key(word)).color == .Some(ui.Color.from_rgb(0xFF0000u32, 1.0))
+    w.input_with(mut p, .Move { x: 60.0, y: 200.0 }, paint_page, no_op)
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    assert style_at(w, node_key(row)).bg is .None
+}
+
+test "motion: a transition is a spring that settles in its time, and moves a px size" {
+    let p = page()
+    let a = p.div(0, Spec { w: .Some(100.0), h: .Some(10.0), tr_ms: 300.0 })
+    let w = ui.Scene.open<Msg>(64, 400.0, 300.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    let st = style_at(w, node_key(a))
+    assert st.animate && st.transition == .Curve(ui.motion.Spring { duration: 0.3, bounce: 0.0 })
+    assert w.slab.v.decl.sprung.len() == 1
+    p.restyle(a, Spec { w: .Some(200.0), h: .Some(10.0), tr_ms: 300.0 })
+    w.invalidate()
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    let .Some(r) = w.rect_of(node_key(a)) else { assert false; return }
+    assert r.w < 200.0
+}
+
+priv struct Clicks { p: Page, got: u32 = 0 }
+priv fn paint_clicks(c: Clicks, mut v: ui.View<Msg>) { paint_page(c.p, mut v) }
+priv fn count_click(mut c: Clicks, move m: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if m is .Click(id) { c.got = id }
+    cmds
+}
+
+test "click: a hover-only box inside a clickable one passes the press on" {
+    let p = page()
+    let card = p.add(0, Node { id: 0, tag: .Box, on: ON_CLICK }, Spec { h: .Some(100.0) })
+    let _ = p.div(card, Spec { h: .Some(50.0), hover: .Some(StatePaint { op: .Some(0.5) }) })
+    let c = Clicks { p: move p }
+    let w = open_page()
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(c, mut sh, type_metrics(), paint_clicks)
+    w.input_with(mut c, .Down { x: 20.0, y: 20.0 }, paint_clicks, count_click)
+    w.input_with(mut c, .Up { x: 20.0, y: 20.0 }, paint_clicks, count_click)
+    assert c.got == card
+}
+
+test "entrance: a new row fades and rises in, margins or not, and lands" {
+    for i in 0..2 {
+        let p = page()
+        let list = p.div(0, Spec { d: .Col })
+        let _ = p.div(list, Spec { h: .Some(10.0) })
+        let w = ui.Scene.open<Msg>(64, 400.0, 300.0)
+        let sh = ui.FakeShell {}
+        let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+        let m = if i == 0 { Edges {} } else { Edges { l: 5.0 } }
+        let row = p.div(list, Spec { h: .Some(10.0), tr_ms: 200.0, start_op: .Some(0.0), start_y: 8.0, m })
+        w.invalidate()
+        let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+        let .Some(r) = w.rect_of(node_key(row)) else { assert false; return }
+        assert r.y > 15.0
+        assert w.slab.shown.alpha[rank_of(w, row)] < 0.2
+    }
+}
+
+test "input: one box for the paint, the field inside it" {
+    let p = page()
+    let row = p.div(0, Spec { d: .Row, ai: .Center })
+    let a = p.add(row, Node { id: 0, tag: .Input }, Spec { grow: true, fs: .Some(14.0), lh: .Some(20.0), p: .Some(ALL8), bw: 1.0 })
+    let w = shot(p)
+    assert rank_of(w, a) < 100
+    let .Some(r) = w.rect_of(node_key(a)) else { assert false; return }
+    assert r.w == 400.0
+}
+
+/// Draws a page at `ms`; `fresh` when the tree changed.
+priv fn frame_at(mut w: ui.Scene<Msg>, mut sh: ui.FakeShell, mut p: Page, ms: u64, fresh: bool) {
+    w.input_with(mut p, .Tick { now_ns: ms * 1_000_000 }, paint_page, no_op)
+    if fresh { w.invalidate() }
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+}
+
+priv fn shown_x(w: ui.Scene<Msg>, id: u32) -> ui.Rect { w.slab.shown.presented[rank_of(w, id)] }
+
+test "motion: every property arrives within its duration, and turning round keeps the speed" {
+    let far = Spec { w: .Some(200.0), h: .Some(40.0), op: 0.2, bw: 6.0, bg: .Some(0xFFFFFFFFu32), tr_ms: 300.0 }
+    let near_ = Spec { w: .Some(100.0), h: .Some(10.0), op: 1.0, bw: 2.0, bg: .Some(0x000000FFu32), tr_ms: 300.0 }
+    let p = page()
+    let a = p.div(0, near_)
+    let w = ui.Scene.open<Msg>(64, 400.0, 300.0)
+    let sh = ui.FakeShell {}
+    frame_at(mut w, mut sh, mut p, 1000, true)
+    p.restyle(a, far)
+    frame_at(mut w, mut sh, mut p, 1000, true)
+    frame_at(mut w, mut sh, mut p, 1300, false)
+    let i = rank_of(w, a)
+    let st = w.slab.shown.style[i]
+    assert w.slab.shown.presented[i].w > 197.0 && w.slab.shown.presented[i].h > 39.0
+    assert st.opacity < 0.23 && st.border_w > 5.8
+    assert (st.bg ?? ui.Color.clear()).r > 0.95
+    p.restyle(a, near_)
+    frame_at(mut w, mut sh, mut p, 2000, true)
+    let id = node_key(a)
+    frame_at(mut w, mut sh, mut p, 2060, false)
+    let lanes: [ui.Prop; 4] = [ui.Prop.Width, ui.Prop.Alpha, ui.Prop.Border, ui.Prop.Red]
+    let before: [f32; 4] = [0.0; 4]
+    for k in 0..4u64 { before[k] = w.motion.at(id, lanes[k], w.shown_ns).v }
+    p.restyle(a, far)
+    frame_at(mut w, mut sh, mut p, 2060, true)
+    for k in 0..4u64 {
+        assert before[k] != 0.0
+        assert (w.motion.at(id, lanes[k], w.shown_ns).v - before[k]).abs() < 0.001
+    }
+    frame_at(mut w, mut sh, mut p, 4000, false)
+    assert !w.motion.busy(w.shown_ns)
+}
+
+test "motion: rows with a transition and a key slide to their new places, others jump" {
+    for keyed in 0..2 {
+        let p = page()
+        let list = p.div(0, Spec { d: .Col })
+        let row = Spec { h: .Some(40.0), tr_ms: 200.0 }
+        let a = p.add(list, Node { id: 0, tag: .Box, k: if keyed == 1 { "a" } else { "" } }, row)
+        let b = p.add(list, Node { id: 0, tag: .Box, k: if keyed == 1 { "b" } else { "" } }, row)
+        let w = ui.Scene.open<Msg>(64, 400.0, 300.0)
+        let sh = ui.FakeShell {}
+        frame_at(mut w, mut sh, mut p, 1000, true)
+        let up = p.t.nodes.get(list) ?? Node { id: 0, tag: .Box }
+        up.kids = [b, a]
+        p.t.nodes.insert(list, move up)
+        frame_at(mut w, mut sh, mut p, 1000, true)
+        frame_at(mut w, mut sh, mut p, 1030, false)
+        let y = shown_x(w, a).y
+        assert if keyed == 1 { y > 1.0 && y < 39.0 } else { y == 40.0 }
+        frame_at(mut w, mut sh, mut p, 2000, false)
+        assert shown_x(w, a).y == 40.0 && shown_x(w, b).y == 0.0
+    }
+}
+
+test "shared: a cover grows out of the one it replaces, over everything, and lands in its own clip" {
+    let p = page()
+    p.m.by_node.insert(3, ui.ImageId { raw: 7 })
+    p.m.by_node.insert(6, ui.ImageId { raw: 7 })
+    let small = Spec { w: .Some(50.0), h: .Some(50.0), r: 4.0, tr_ms: 300.0 }
+    let bar = p.div(0, Spec { h: .Some(60.0) })
+    let _ = p.div(bar, Spec { h: .Some(5.0) })
+    let old = p.add(bar, Node { id: 0, tag: .Img, k: "now" }, small)
+    let w = ui.Scene.open<Msg>(64, 400.0, 300.0)
+    let sh = ui.FakeShell {}
+    frame_at(mut w, mut sh, mut p, 1000, true)
+    let up = p.t.nodes.get(bar) ?? Node { id: 0, tag: .Box }
+    up.kids = []
+    p.t.nodes.insert(bar, move up)
+    let _ = p.t.nodes.remove(old)
+    let _ = p.div(bar, Spec { h: .Some(5.0) })
+    let room = p.div(0, Spec { clip: true, h: .Some(210.0) })
+    let big = p.add(room, Node { id: 0, tag: .Img, k: "now" }, Spec { w: .Some(200.0), h: .Some(200.0), r: 4.0, tr_ms: 300.0 })
+    assert big == 6
+    frame_at(mut w, mut sh, mut p, 1000, true)
+    let r = shown_x(w, big)
+    assert near(r.x, 0.0) && near(r.y, 5.0) && near(r.w, 50.0) && near(r.h, 50.0)
+    frame_at(mut w, mut sh, mut p, 1060, false)
+    let i = rank_of(w, big)
+    let shown = w.slab.shown.presented[i]
+    let art = w.slab.shown.presented[i + 1]
+    assert shown.w > 60.0 && shown.w < 190.0
+    assert near(art.w, shown.w) && near(art.h, shown.h) && near(art.x, shown.x) && near(art.y, shown.y)
+    assert w.slab.shown.style[i + 1].overlay && w.slab.shown.alpha[i + 1] == 1.0
+    assert w.slab.shown.clip[i + 1].w == shown.w && w.slab.shown.clip_radii_at(i + 1)[0] == 4.0
+    frame_at(mut w, mut sh, mut p, 3000, false)
+    assert off_by(w, big, 0.0, 60.0, 200.0, 200.0) == "" && !w.slab.shown.style[i + 1].overlay
+}
+
+test "icons: the picture follows the text colour, also under the pointer" {
+    let grey = 0x888888FFu32
+    let red = 0xFF0000FFu32
+    let p = page()
+    let b = p.add(0, Node { id: 0, tag: .Button, on: ON_CLICK }, Spec { w: .Some(40.0), h: .Some(40.0), fg: .Some(grey), hover: .Some(StatePaint { fg: .Some(red) }) })
+    let icon = p.add(b, Node { id: 0, tag: .Svg, svg: "<svg viewBox='0 0 1 1'><path d='M0 0h1v1z' fill='currentColor'/></svg>" }, Spec { w: .Some(20.0), h: .Some(20.0) })
+    p.m.by_color.insert(icon.to_u64() << 32 | grey.to_u64(), ui.ImageId { raw: 1 })
+    p.m.by_color.insert(icon.to_u64() << 32 | red.to_u64(), ui.ImageId { raw: 2 })
+    let w = open_page()
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    assert w.slab.v.decl.images[0].image == ui.ImageId { raw: 1 }
+    w.input_with(mut p, .Move { x: 10.0, y: 10.0 }, paint_page, no_op)
+    let _ = w.step_with(p, mut sh, type_metrics(), paint_page)
+    assert w.slab.v.decl.images[0].image == ui.ImageId { raw: 2 }
+}
+
+test "limits: a tree of any depth draws, and stops at MAX_DEPTH" {
+    let p = page()
+    let at: u32 = 0
+    for _i in 0..5000 { at = p.div(at, Spec {}) }
+    let w = shot(p)
+    assert w.rect_of(node_key(MAX_DEPTH)) is .Some(_) && w.rect_of(node_key(MAX_DEPTH + 1)) is .None
+}

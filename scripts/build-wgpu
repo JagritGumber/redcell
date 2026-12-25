@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Builds wgpu-native v29.0.1.1 with smaller GPU memory blocks (the change pkg/ui/README.md suggests),
+# Vulkan only, stripped. Output goes to vendor/wgpu-small, laid out like the official archive.
+set -euo pipefail; cd "$(dirname "$0")/.."; source scripts/env.sh
+S=vendor/dl/wgpu-native-src; O=vendor/wgpu-small
+sed -i 's|memory_hints: Default::default(),|memory_hints: wgt::MemoryHints::MemoryUsage,|' $S/src/conv.rs
+( cd $S && CARGO_TARGET_DIR="$NC_ROOT/.cache/wgpu-target" CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_PANIC=abort \
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=4 CARGO_BUILD_JOBS=6 "$NC_ROOT/scripts/heavy" cargo build --release --no-default-features --features wgsl,vulkan )
+mkdir -p $O/lib; cp -r vendor/wgpu/include $O/; cp .cache/wgpu-target/release/libwgpu_native.so $O/lib/; ls -la $O/lib

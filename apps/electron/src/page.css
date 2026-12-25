@@ -1,0 +1,4 @@
+@import "../../electrobun/src/page.css";
+
+/* Chromium draws a wide white scrollbar by default; WebKitGTK and the Blood host draw a slim one. */
+* { scrollbar-width: thin; scrollbar-color: var(--color-paper-3) transparent; }

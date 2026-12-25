@@ -1,0 +1,175 @@
+{
+ "kind": "cpu",
+ "app": "electron",
+ "n": 2,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 0.97,
+  "availableMb": 7870,
+  "swapUsedMb": 7899,
+  "busy": 0.021
+ },
+ "after": {
+  "load1": 0.79,
+  "availableMb": 7600,
+  "swapUsedMb": 7903
+ },
+ "noisy": false,
+ "playing": {
+  "seconds": 20.014638850999997,
+  "cpuSeconds": 0.9854470000000001,
+  "mpvSeconds": 0.4,
+  "cpuPercent": 4.923631184835313,
+  "gpuPercent": 0.07175298094016057,
+  "processes": [
+   {
+    "pid": 864160,
+    "name": "Kiln",
+    "cpuSeconds": 0.31
+   },
+   {
+    "pid": 864179,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864180,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864182,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864219,
+    "name": "Kiln gpu-process",
+    "cpuSeconds": 0.27
+   },
+   {
+    "pid": 864221,
+    "name": "Kiln utility network",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864228,
+    "name": "Kiln renderer",
+    "cpuSeconds": 0.4
+   },
+   {
+    "pid": 864321,
+    "name": "mpv",
+    "cpuSeconds": 0.4
+   }
+  ],
+  "framesPerSecond": 3.8
+ },
+ "bare": {
+  "seconds": 20.016783342000096,
+  "cpuSeconds": 0.910951,
+  "mpvSeconds": 0.4,
+  "cpuPercent": 4.550936004231022,
+  "gpuPercent": 0.07133379902274176,
+  "processes": [
+   {
+    "pid": 864160,
+    "name": "Kiln",
+    "cpuSeconds": 0.27
+   },
+   {
+    "pid": 864179,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864180,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864182,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864219,
+    "name": "Kiln gpu-process",
+    "cpuSeconds": 0.28
+   },
+   {
+    "pid": 864221,
+    "name": "Kiln utility network",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864228,
+    "name": "Kiln renderer",
+    "cpuSeconds": 0.35
+   },
+   {
+    "pid": 864321,
+    "name": "mpv",
+    "cpuSeconds": 0.4
+   }
+  ],
+  "framesPerSecond": 3.8
+ },
+ "paused": {
+  "seconds": 20.015384917000308,
+  "cpuSeconds": 0.01607,
+  "mpvSeconds": 0,
+  "cpuPercent": 0.08028823860564756,
+  "gpuPercent": 0,
+  "processes": [
+   {
+    "pid": 864160,
+    "name": "Kiln",
+    "cpuSeconds": 0.01
+   },
+   {
+    "pid": 864179,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864180,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864182,
+    "name": "Kiln zygote",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864219,
+    "name": "Kiln gpu-process",
+    "cpuSeconds": 0.01
+   },
+   {
+    "pid": 864221,
+    "name": "Kiln utility network",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 864228,
+    "name": "Kiln renderer",
+    "cpuSeconds": 0.02
+   },
+   {
+    "pid": 864321,
+    "name": "mpv",
+    "cpuSeconds": 0
+   }
+  ],
+  "framesPerSecond": 0
+ }
+}

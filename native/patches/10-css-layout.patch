@@ -1,0 +1,123 @@
+CSS lengths in layout: percent and aspect-square as negative Fixed, negative padding.
+--- a/pkg/ui/slab/layout.blood
++++ b/pkg/ui/slab/layout.blood
+@@ -190,7 +190,25 @@
+ @inline(always)
+ @budget(max_heap_allocs: 0)
+ priv fn fixed_or(l: ui.Sizing, content: f32) -> f32 {
+-    if l is ui.Sizing.Fixed { pt } { ui.nonneg_f32(pt) } else { ui.nonneg_f32(content) }
++    if l is ui.Sizing.Fixed { pt } && !(pt < 0.0) { ui.nonneg_f32(pt) } else { ui.nonneg_f32(content) }
++}
++
++/// nochrome: as a height, `Fixed(ASPECT)` is the width layout gave the container (CSS `aspect-ratio: 1`).
++/// Any other negative `Fixed(-p)` is `p` percent of the parent's inner length (CSS `width: p%`).
++pub const ASPECT: f32 = -1.0e6
++
++/// Turns the percent lengths of `i`'s children into points, now that their parent has its length.
++@budget(max_heap_allocs: 0)
++priv fn share_out(decl: ui.engine.Decl, dims: Vec<ui.Sizing>, i: u64, room: f32, horizontal: bool, mut laid: ui.engine.Laid) {
++    let end = decl.end[i].to_u64()
++    loop (j: u64 = i + 1) {
++        if j >= end { break () }
++        if dims[j] is ui.Sizing.Fixed { pt } && pt < 0.0 && pt > ASPECT {
++            let len = clamp_axis(decl, j, room * pt / -100.0, horizontal)
++            if horizontal { laid.nat[j].w = len } else { laid.nat[j].h = len }
++        }
++        continue(decl.end[j].to_u64())
++    }
+ }
+ 
+ @budget(max_heap_allocs: 0)
+@@ -202,11 +220,11 @@
+ 
+ @inline(always)
+ @budget(max_heap_allocs: 0)
+-fn pad_x(p: ui.Insets) -> f32 { ui.nonneg_f32(p.left) + ui.nonneg_f32(p.right) }
++fn pad_x(p: ui.Insets) -> f32 { p.left + p.right }
+ 
+ @inline(always)
+ @budget(max_heap_allocs: 0)
+-priv fn pad_y(p: ui.Insets) -> f32 { ui.nonneg_f32(p.top) + ui.nonneg_f32(p.bottom) }
++priv fn pad_y(p: ui.Insets) -> f32 { p.top + p.bottom }
+ 
+ @inline(always)
+ @budget(max_heap_allocs: 0)
+@@ -345,7 +363,7 @@
+ priv fn across_len(l: ui.Sizing, room: f32, nat: f32) -> f32 {
+     match l {
+         ui.Sizing.Fill => room
+-        ui.Sizing.Fixed { pt } => ui.nonneg_f32(pt)
++        ui.Sizing.Fixed { pt: _ } => ui.nonneg_f32(nat)
+         ui.Sizing.Hug => if nat < room { ui.nonneg_f32(nat) } else { room }
+     }
+ }
+@@ -597,7 +615,8 @@
+     let pad = pad_of(decl, i)
+     let px = pad_x(pad)
+     let inner_w = ui.nonneg_f32(r.w - px)
+-    let x0 = r.x + ui.nonneg_f32(pad.left)
++    let x0 = r.x + pad.left
++    share_out(decl, widths, i, inner_w, true, mut laid)
+     let (_, max_w) = effective_bounds_axis(decl, i, true)
+     let unnarrowed = unnarrowed_w(widths[i], r.w, laid.nat[i].w, max_w)
+     match decl.kind[i] {
+@@ -610,6 +629,7 @@
+         ui.engine.Kind.Row { align: _ } => {
+             let fixed_total: f32 = 0.0
+             let hug_wanted: f32 = 0.0
++            let pct_wanted: f32 = 0.0
+             let fill_nat: f32 = 0.0
+             let fills_equal = true
+             let fill_bounded = false
+@@ -627,7 +647,7 @@
+                             if lo > 0.0 || hi > 0.0 { fill_bounded = true }
+                             fills = fills + 1
+                         }
+-                        ui.Sizing.Fixed { pt } => fixed_total = fixed_total + clamp_w(decl, j, pt)
++                        ui.Sizing.Fixed { pt } => if pt < 0.0 { pct_wanted = pct_wanted + laid.nat[j].w } else { fixed_total = fixed_total + laid.nat[j].w }
+                         ui.Sizing.Hug => {
+                             hug_wanted = hug_wanted + laid.nat[j].w
+                             hugs = hugs + 1
+@@ -639,7 +659,12 @@
+             }
+             let gap = gap_of(decl, i)
+             let gap_total = gaps(decl, i, count)
+-            let available = ui.nonneg_f32(inner_w - fixed_total - gap_total)
++            // Percent widths shrink when the row is too full, as flex items do.
++            let room = ui.nonneg_f32(inner_w - fixed_total - gap_total)
++            let pct_scale: f32 = if !(pct_wanted + hug_wanted > room) || pct_wanted == 0.0 { 1.0 }
++                else if hug_wanted <= room * 0.5 { (room - hug_wanted) / pct_wanted }
++                else { room / (pct_wanted + hug_wanted) }
++            let available = ui.nonneg_f32(room - pct_wanted * pct_scale)
+             let hugs_fit = unnarrowed || hug_wanted <= available
+             let hug_total = if hug_wanted < available { hug_wanted } else { available }
+             let hug_cap = if !hugs_fit && hugs > 1u64 {
+@@ -661,7 +686,7 @@
+                 if j >= end { break () } else {
+                     let w = match widths[j] {
+                         ui.Sizing.Fill => clamp_w(decl, j, share)
+-                        ui.Sizing.Fixed { pt } => clamp_w(decl, j, pt)
++                        ui.Sizing.Fixed { pt } => if pt < 0.0 { clamp_w(decl, j, laid.nat[j].w * pct_scale) } else { laid.nat[j].w }
+                         ui.Sizing.Hug => {
+                             let want = laid.nat[j].w
+                             if hugs_fit { want } else {
+@@ -873,7 +898,8 @@
+         }
+         ui.engine.Kind.Col { align: _ } | ui.engine.Kind.Scroll | ui.engine.Kind.List { at: _ } => content_h(decl, i, laid.nat)
+     }
+-    let h = clamp_h(decl, i, fixed_or(heights[i], natural))
++    let square = heights[i] is ui.Sizing.Fixed { pt } && pt <= ASPECT
++    let h = clamp_h(decl, i, if square { laid.target[i].w } else { fixed_or(heights[i], natural) })
+     laid.nat[i].h = h
+     laid.base[i] = if end > i + 1 { resolved_base_at(decl, heights, laid, i, h, false) } else { ui.nonneg_f32(pad.top) }
+ }
+@@ -910,7 +936,8 @@
+     let end = decl.end[i].to_u64()
+     let pad = pad_of(decl, i)
+     let inner_h = ui.nonneg_f32(r.h - pad_y(pad))
+-    let y0 = r.y + ui.nonneg_f32(pad.top)
++    let y0 = r.y + pad.top
++    share_out(decl, heights, i, inner_h, false, mut laid)
+     match decl.kind[i] {
+         ui.engine.Kind.Col { align: _ } => stack_h(decl, heights, i, mut laid, y0, inner_h, true, decl.justify[i])
+         ui.engine.Kind.Scroll => {

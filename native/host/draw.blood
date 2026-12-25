@@ -1,0 +1,565 @@
+/// Turns the retained tree into `ui.View` calls. Owned by the host draw agent.
+///
+/// Every element becomes one container whose `ui.Id` is `node_key(id)`, wherever it sits, so springs,
+/// focus and scroll offsets survive moves. Around it there may be one wrapper (margins, `self-*`,
+/// an entrance, or the layer of an `absolute` box); inside it there may be a stack (absolute
+/// children) or a scroller. CSS lengths with no `ui` equivalent use `native/patches/10-css-layout.patch`:
+/// percent is `Fixed(-p)`, a square is `Fixed(ASPECT)`, and `Decl.pad` may be negative.
+namespace host
+
+/// Room that keeps an absolute box from sizing its parent; a power of two so `f32` stays exact enough.
+priv const FAR: f32 = 8192.0
+
+/// The `ui.Id` of an element, for `cmds.focus` and friends.
+@budget(max_heap_allocs: 0)
+pub fn node_key(id: u32) -> ui.Id { ui.Id.root().index(id.to_u64()) }
+
+/// The `ui.Id` that takes keyboard focus for `n`.
+pub fn focus_key(n: Node) -> ui.Id { if n.tag is .Input { node_key(n.id).child("f") } else { node_key(n.id) } }
+
+/// What a parent tells a child about its place.
+@derive(Copy)
+priv struct Place {
+    dir: Dir = .Block
+    ai: Cross = .Stretch
+    jc: Main = .Start
+    /// Added under every grid cell, for rows spaced unlike columns.
+    below: f32 = 0.0
+    /// The nearest ancestor with a click handler, 0 for none.
+    click: u32 = 0
+    /// Another child of this column grows.
+    grower: bool = false
+    /// The parent hugs, so an absolute child must not widen or heighten it.
+    hug_w: bool = false
+    hug_h: bool = false
+}
+
+@budget(max_heap_allocs: 0)
+priv fn node_spec(t: Tree, n: Node) -> Spec { t.styles.lookup(n.style) ?? Spec {} }
+
+@budget(max_heap_allocs: 0)
+priv fn points(x: f32) -> ui.Sizing { .Fixed(x) }
+
+@budget(max_heap_allocs: 0)
+priv fn percent(p: f32) -> ui.Sizing { .Fixed(if p > 0.0 { 0.0 - p } else { 0.0 }) }
+
+@budget(max_heap_allocs: 0)
+priv fn to_align(a: Cross) -> ui.Align {
+    match a { .Center => .Center, .End => .End, .Baseline => .Baseline, _ => .Start }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn to_justify(j: Main) -> ui.Justify {
+    match j {
+        .Start => .Start, .Center => .Center, .End => .End
+        .Between => .SpaceBetween, .Around => .SpaceAround, .Evenly => .SpaceEvenly
+    }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn cross_justify(a: Cross) -> ui.Justify { match a { .Center => .Center, .End => .End, _ => .Start } }
+
+@budget(max_heap_allocs: 0)
+priv fn main_align(j: Main) -> ui.Align { match j { .Center => .Center, .End => .End, _ => .Start } }
+
+@budget(max_heap_allocs: 0)
+priv fn ltrb(l: f32, t: f32, r: f32, b: f32) -> ui.Insets { ui.Insets { left: l, top: t, right: r, bottom: b } }
+
+/// Padding on the container just opened, negative allowed.
+@budget(max_heap_allocs: 0)
+priv fn set_pad(mut v: ui.View<Msg>, p: ui.Insets) { v.decl.pad[v.decl.len() - 1] = p }
+
+/// Gives the container just opened the place-independent id of element `id`.
+@budget(max_heap_allocs: 0)
+priv fn set_id(mut v: ui.View<Msg>, id: u32) { v.decl.id[v.decl.len() - 1] = node_key(id) }
+
+pub fn draw(t: Tree, m: Media, mut v: ui.View<Msg>) {
+    let .Some(root) = t.nodes.get_view(0u32) else { return }
+    let s = node_spec(t, root)
+    let ink = Ink {}.inherit(s)
+    let st = dress(s, paint_now(s, false, false), mut ink)
+    contents(t, m, root, s, ink, st, .Fill, .Fill, 0, mut v)
+    window_keys(mut v)
+}
+
+/// One element in its parent's flow, or in its own layer when it is `absolute`.
+priv fn flow_child(t: Tree, m: Media, n: Node, s: Spec, at: Place, inked: Ink, mut v: ui.View<Msg>) {
+    if inked.depth >= MAX_DEPTH { return }
+    let ink = Ink { depth: inked.depth + 1, ..inked }
+    let layer = s.abs
+    let picture = n.tag is .Img | .Svg
+    let m4 = s.m
+    if at.below != 0.0 && !layer { m4.b += at.below }
+    let wp: Option<f32> = if n.wp is .Some(_) { n.wp } else if s.w is .Some(_) { .None } else { s.wp }
+    let hp: Option<f32> = if n.hp is .Some(_) { n.hp } else if s.h is .Some(_) { .None } else { s.hp }
+    let inline_button = at.dir is .Block && n.tag is .Button
+    let cross: Cross = if s.self_ is .Unset || at.dir is .Block {
+        if inline_button { match ink.ta { .Center => .Center, .Right => .End, _ => .Start } } else { at.ai }
+    } else { s.self_ }
+    let stretch = cross is .Stretch | .Unset
+    let grow = s.grow && !(at.dir is .Block) && !layer
+
+    let w: ui.Sizing = .Hug
+    let h: ui.Sizing = .Hug
+    if wp is .Some(p) { w = if p == 100.0 && !(at.dir is .Row && !layer) { .Fill } else { percent(p) } }
+    else if s.w is .Some(x) { w = points(x) }
+    else if layer { if s.l is .Some(_) && s.r_ is .Some(_) { w = .Fill } }
+    else if at.dir is .Grid || (!(at.dir is .Row) && stretch) { w = .Fill }
+    if hp is .Some(p) { h = if p == 100.0 { .Fill } else { percent(p) } }
+    else if s.h is .Some(x) { h = points(x) }
+    else if layer { if s.t is .Some(_) && s.b is .Some(_) { h = .Fill } }
+    else if (at.dir is .Row | .Grid) && stretch { h = .Fill }
+    if grow {
+        if at.dir is .Row { w = .Fill } else if at.dir is .Col { h = .Fill }
+    } else if at.dir is .Col && s.scroll_y && s.shrink && !at.grower && h is .Hug && !layer {
+        // A scroller may shrink below its content; every other column child keeps it.
+        h = .Fill
+    }
+    let no_w = wp is .None && s.w is .None && !(grow && at.dir is .Row)
+    let no_h = hp is .None && s.h is .None && !(grow && at.dir is .Col)
+    if s.sq || picture {
+        if no_h && !(layer && h is .Fill) {
+            if s.w is .Some(x) && wp is .None && !grow { h = points(x) }
+            else if no_w && s.sq && h is .Fill && at.dir is .Row { h = points(ui.engine.ASPECT) }
+            else { h = points(ui.engine.ASPECT) }
+        } else if no_w && s.h is .Some(x) && hp is .None && !(layer && w is .Fill) { w = points(x) }
+    }
+
+    let own = !(s.self_ is .Unset) && !(at.dir is .Block) && s.self_ != at.ai && !stretch
+    let placed = own || inline_button && !stretch || at.dir is .Grid && !stretch
+    let margins = m4.t != 0.0 || m4.r != 0.0 || m4.b != 0.0 || m4.l != 0.0
+    let wrapped = layer || (placed && !layer) || margins
+    let enter = enters(s)
+    let glide = glides(n, s)
+    let snap = !enter && !glide
+    if wrapped {
+        let b = ui.Box { w: .Fill, h: .Fill, snap }
+        let pad = ltrb(m4.l, m4.t, m4.r, m4.b)
+        if layer {
+            place_layer(s, at, w, h, mut b, mut pad)
+        } else {
+            let mx = m4.l + m4.r
+            let my = m4.t + m4.b
+            let sprung = s.tr_ms > 0.0
+            if !(w is .Fill) {
+                b.w = match w {
+                    .Fixed(x) => if x < 0.0 { w } else if sprung { .Hug } else { points(x + mx) }
+                    _ => .Hug
+                }
+                if w is .Fixed(x) && x < 0.0 { w = .Fill }
+            }
+            if !(h is .Fill) {
+                b.h = match h {
+                    .Fixed(x) => if x <= ui.engine.ASPECT { .Hug } else if x < 0.0 { h } else if sprung { .Hug } else { points(x + my) }
+                    _ => .Hug
+                }
+                if h is .Fixed(x) && x < 0.0 && x > ui.engine.ASPECT { h = .Fill }
+            }
+            if b.w is .Fill {
+                if s.maxw > 0.0 { b.max_w = s.maxw + mx }
+                if s.minw > 0.0 { b.min_w = s.minw + mx }
+            }
+            if b.h is .Fill {
+                if s.maxh > 0.0 { b.max_h = s.maxh + my }
+                if s.minh > 0.0 { b.min_h = s.minh + my }
+            }
+            if placed {
+                if at.dir is .Row | .Grid { b.h = .Fill; b.justify = cross_justify(cross) }
+                else { b.w = .Fill; b.align = to_align(cross); b.max_w = 0.0 }
+            }
+        }
+        if enter || glide { b.style = v.style(entrance(s)) }
+        let g = v.open_col("", b)
+        v.decl.id[v.decl.len() - 1] = node_key(n.id).child("w")
+        set_pad(mut v, pad)
+        node_box(t, m, n, s, at.click, ink, w, h, false, mut v)
+        v.end(move g)
+    } else {
+        node_box(t, m, n, s, at.click, ink, w, h, enter, mut v)
+    }
+}
+
+/// Whether the node slides when layout gives it another place in its parent. CSS never does that, so
+/// a node asks for it with a transition and a `k`. For a picture `k` means more, see `picture`.
+@budget(max_heap_allocs: 0)
+priv fn glides(n: Node, s: Spec) -> bool { s.tr_ms > 0.0 && n.k.len() > 0 && !(n.tag is .Img | .Svg) }
+
+@budget(max_heap_allocs: 0)
+priv fn entrance(s: Spec) -> ui.Style {
+    ui.Style { transition: spring_of(s), animate: true, fade_enter: s.start_op is .Some(_), enter_dy: s.start_y }
+}
+
+/// The full-size layer that holds an absolute box: its insets become padding, and the edge it does
+/// not name becomes far away, so the box neither shrinks nor sizes the parent.
+@budget(max_heap_allocs: 0)
+priv fn place_layer(s: Spec, at: Place, w: ui.Sizing, h: ui.Sizing, mut b: ui.Box, mut pad: ui.Insets) {
+    if s.l is .Some(l) {
+        pad.left += l
+        if s.r_ is .Some(r) && w is .Fill { pad.right += r }
+        else if at.hug_w && w is .Hug | .Fixed { pt: _ } && !is_share(w) { pad.right -= FAR }
+        else { pad.right -= l }
+    } else if s.r_ is .Some(r) {
+        pad.right += r
+        b.align = .End
+        if at.hug_w && !is_share(w) { pad.left -= FAR } else { pad.left -= r }
+    } else {
+        // No side named: where the parent's alignment would put it as its only child.
+        b.align = if at.dir is .Row { main_align(at.jc) } else if at.dir is .Col { to_align(at.ai) } else { .Start }
+        if b.align is .Start && at.hug_w && !is_share(w) { pad.right -= FAR }
+    }
+    if s.t is .Some(top) {
+        pad.top += top
+        if s.b is .Some(bottom) && h is .Fill { pad.bottom += bottom }
+        else if at.hug_h && !is_share(h) { pad.bottom -= FAR }
+        else { pad.bottom -= top }
+    } else if s.b is .Some(bottom) {
+        pad.bottom += bottom
+        b.justify = .End
+        if at.hug_h && !is_share(h) { pad.top -= FAR } else { pad.top -= bottom }
+    } else {
+        b.justify = if at.dir is .Row { cross_justify(at.ai) } else if at.dir is .Col { to_justify(at.jc) } else { .Start }
+        if b.justify is .Start && at.hug_h && !is_share(h) { pad.bottom -= FAR }
+    }
+}
+
+/// Whether a length needs its container's real length.
+@budget(max_heap_allocs: 0)
+priv fn is_share(l: ui.Sizing) -> bool {
+    match l { .Fill => true, .Fixed(x) => x < 0.0 && x > ui.engine.ASPECT, .Hug => false }
+}
+
+/// The element's own box, its handlers, and what is inside.
+priv fn node_box(t: Tree, m: Media, n: Node, s: Spec, click: u32, inked: Ink, w: ui.Sizing, h: ui.Sizing, enter: bool, mut v: ui.View<Msg>) {
+    let ink = inked
+    let watches = (s.hover is .Some(_) || s.group) && !n.dis
+    let hovered = watches && v.hover_within(node_key(n.id))
+    let now = paint_now(s, hovered, ink.group_hover)
+    if s.group { ink.group_hover = hovered }
+    ink = ink.inherit(s)
+    if n.tag is .Button && s.ta is .None { ink.ta = .Center }
+    if now.fg is .Some(c) { ink.fg = c }
+    let st = dress(s, now, mut ink)
+    if enter {
+        st.fade_enter = s.start_op is .Some(_)
+        st.enter_dy = s.start_y
+    }
+    if s.abs && s.z >= 30 { st.overlay = true }
+    if n.tag is .Input {
+        input_box(n, s, ink, st, w, h, mut v)
+        return
+    }
+    let takes = if n.dis { 0u32 } else if (n.on & ON_CLICK) != 0 { n.id } else { click }
+    if n.tag is .Img | .Svg { picture(m, n, s, ink.fg, st, w, h, mut v) }
+    else { contents(t, m, n, s, ink, st, w, h, takes, mut v) }
+    if n.dis || n.label.len() > 0 { v.describe(if n.dis { ui.DISABLED } else { 0u8 }, n.label) }
+    if n.dis { return }
+    if watches && n.on == 0 {
+        // Only controls feel the pointer, so a plain box with hover paint becomes one. A press on
+        // it still belongs to the nearest ancestor that handles clicks.
+        hover_box(click, mut v)
+    }
+    attach(n, false, mut v)
+    if s.pointer { v.control_hints(true, false) }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn box_of(s: Spec, w: ui.Sizing, h: ui.Sizing, style: ui.StyleId) -> ui.Box {
+    ui.Box { style, w, h, min_w: s.minw, max_w: s.maxw, min_h: s.minh, max_h: s.maxh, snap: true, pad: ui.Insets.zero() }
+}
+
+/// Lets a box with a transition and a size in px move to a new size.
+@budget(max_heap_allocs: 0)
+priv fn spring_px(s: Spec, w: ui.Sizing, h: ui.Sizing, mut v: ui.View<Msg>) {
+    if !(s.tr_ms > 0.0) { return }
+    let bad = (w is .Fixed(x) && x < 0.0) || (h is .Fixed(y) && y < 0.0)
+    if !bad && (w is .Fixed(_) || h is .Fixed(_)) { v.spring_size() }
+}
+
+/// An uploaded image or icon, stretched over the box and cut by its corners. `fg` is the text colour
+/// in force, hover included, for icons drawn in `currentColor`.
+///
+/// With a transition and a `k` it is a shared element: when a commit replaces it with another picture
+/// of the same `k`, the new one grows out of the old one's place.
+priv fn picture(m: Media, n: Node, s: Spec, fg: u32, st: ui.Style, w: ui.Sizing, h: ui.Sizing, mut v: ui.View<Msg>) {
+    let own = ui.Style { clip_children: st.clip_children || s.r > 0.0 || s.bw > 0.0, ..st }
+    let g = v.open_stack("", box_of(s, w, h, v.style(own)))
+    set_id(mut v, n.id)
+    spring_px(s, w, h, mut v)
+    if s.tr_ms > 0.0 && n.k.len() > 0 { v.shared(n.k) }
+    if m.lookup_color(n.id, fg) is .Some(image) {
+        v.spacer("i", .Fill, .Fill)
+        v.decl.images.push(ui.engine.ImageAt { node: (v.decl.len() - 1).to_u32(), image })
+    }
+    v.end(move g)
+}
+
+priv fn input_box(n: Node, s: Spec, ink: Ink, st: ui.Style, w: ui.Sizing, h: ui.Sizing, mut v: ui.View<Msg>) {
+    let p = s.p ?? Edges {}
+    let line = ink.line()
+    // The text sits in the middle of a taller field, where `ui` would take it for wrapped text.
+    let spare = if h is .Fixed(x) { (x - line) * 0.5 } else { 0.0 }
+    let own = ui.Style {
+        color: .Some(css_color(ink.fg, ink.under))
+        pad: ltrb(p.l + s.bw, std.num.max(p.t + s.bw, spare), p.r + s.bw, std.num.max(p.b + s.bw, spare))
+        ..st
+    }
+    let g = v.open_stack("", box_of(s, w, h, ui.StyleId.none()))
+    set_id(mut v, n.id)
+    let tall: ui.Sizing = if h is .Hug { points(line + p.t + p.b + 2.0 * s.bw) } else { .Fill }
+    field(n, "f", ui.FieldSpec { w: .Fill, h: tall, font: .Some(ink.font()), style: v.style(own) }, faded(ink.fg, ink.under), mut v)
+    v.end(move g)
+}
+
+/// What the children of a box look like, from one pass over them.
+@derive(Copy)
+priv struct Brood {
+    flow: u64 = 0
+    layers: u64 = 0
+    texts: u64 = 0
+    grower: bool = false
+    /// A child enters or glides, so this box must not snap its children into place.
+    moves: bool = false
+    /// The highest `z` among positioned children in the flow, and the place of the last one.
+    flow_z: Option<i64> = .None
+    flow_at: u64 = 0
+    low_z: i64 = 0
+}
+
+priv fn survey(t: Tree, n: Node) -> Brood {
+    let out = Brood {}
+    for i in 0..n.kids.len() {
+        let .Some(k) = t.nodes.get_view(n.kids[i]) else { continue }
+        if k.tag is .Text {
+            if k.text.len() > 0 { out.flow += 1; out.texts += 1 }
+            continue
+        }
+        let .Some(s) = t.styles.get_view(k.style) else { out.flow += 1; continue }
+        if s.hide { continue }
+        if enters(s) || glides(k, s) { out.moves = true }
+        if s.abs {
+            if out.layers == 0 || s.z < out.low_z { out.low_z = s.z }
+            out.layers += 1
+            continue
+        }
+        out.flow += 1
+        if s.grow { out.grower = true }
+        if s.rel || s.z != 0 {
+            let top = out.flow_z ?? s.z
+            if s.z >= top { out.flow_z = .Some(s.z); out.flow_at = i }
+        }
+    }
+    out
+}
+
+/// Whether an absolute child at `i` with depth `z` is painted before the children in the flow.
+@budget(max_heap_allocs: 0)
+priv fn beneath(b: Brood, i: u64, z: i64) -> bool {
+    if z < 0 { return true }
+    let .Some(top) = b.flow_z else { return false }
+    top > z || (top == z && b.flow_at > i)
+}
+
+/// Opens the element's box and declares its children in it.
+priv fn contents(t: Tree, m: Media, n: Node, s: Spec, ink: Ink, st: ui.Style, w: ui.Sizing, h: ui.Sizing, click: u32, mut v: ui.View<Msg>) {
+    let brood = survey(t, n)
+    let p = s.p ?? Edges {}
+    let pad = ltrb(p.l + s.bw, p.t + s.bw, p.r + s.bw, p.b + s.bw)
+    let b = box_of(s, w, h, v.style(st))
+    b.snap = !brood.moves
+    if brood.layers == 0 && !s.scroll_y {
+        let g = open_flow(n, s, brood, b, pad, mut v)
+        set_id(mut v, n.id)
+        spring_px(s, w, h, mut v)
+        flow_kids(t, m, n, s, brood, ink, click, mut v)
+        v.end(move g)
+        return
+    }
+    let g = if s.scroll_y { v.open_col("", b) } else { v.open_stack("", b) }
+    set_id(mut v, n.id)
+    spring_px(s, w, h, mut v)
+    let inner = ui.Box { h: .Fill, snap: !brood.moves, pad: ui.Insets.zero() }
+    if s.scroll_y {
+        let edge = v.style(ui.Style { pad: ui.Insets.all(s.bw) })
+        let frame = v.open_col("e", ui.Box { h: .Fill, style: edge, snap: true })
+        let sc = v.open_scroll("s", ui.Box { h: .Fill, snap: true })
+        inner.h = .Hug
+        pad = ltrb(p.l, p.t, p.r, p.b)
+        if brood.layers == 0 {
+            let c = open_flow(n, s, brood, inner, pad, mut v)
+            flow_kids(t, m, n, s, brood, ink, click, mut v)
+            v.end(move c)
+        } else {
+            let k = v.open_stack("k", inner)
+            inner.h = .Fill
+            stacked(t, m, n, s, brood, ink, inner, pad, true, true, click, mut v)
+            v.end(move k)
+        }
+        v.end(move sc)
+        v.end(move frame)
+    } else {
+        stacked(t, m, n, s, brood, ink, inner, pad, w is .Hug, h is .Hug, click, mut v)
+    }
+    v.end(move g)
+}
+
+/// Absolute children under the flow, the flow, and absolute children over it, each by `z`.
+priv fn stacked(t: Tree, m: Media, n: Node, s: Spec, brood: Brood, ink: Ink, inner: ui.Box, pad: ui.Insets,
+    hug_w: bool, hug_h: bool, click: u32, mut v: ui.View<Msg>) {
+    let covered = layer_kids(t, m, n, s, brood, ink, hug_w, hug_h, click, true, mut v)
+    let c = open_flow(n, s, brood, inner, pad, mut v)
+    flow_kids(t, m, n, s, brood, if covered { Ink { under: .None, ..ink } } else { ink }, click, mut v)
+    v.end(move c)
+    let _ = layer_kids(t, m, n, s, brood, ink, hug_w, hug_h, click, false, mut v)
+}
+
+/// Declares the absolute children on one side of the flow, lowest `z` first. True when there were any.
+priv fn layer_kids(t: Tree, m: Media, n: Node, s: Spec, brood: Brood, ink: Ink, hug_w: bool, hug_h: bool, click: u32, low: bool, mut v: ui.View<Msg>) -> bool {
+    let at = Place { dir: if s.d is .Grid { .Block } else { s.d }, ai: if s.ai is .Unset { .Stretch } else { s.ai }, jc: s.jc, click, hug_w, hug_h }
+    let any = false
+    let z = brood.low_z
+    loop {
+        let next: Option<i64> = .None
+        for i in 0..n.kids.len() {
+            let .Some(k) = t.nodes.get_view(n.kids[i]) else { continue }
+            if k.tag is .Text { continue }
+            let ks = node_spec(t, k)
+            if ks.hide || !ks.abs || beneath(brood, i, ks.z) != low { continue }
+            if ks.z == z {
+                any = true
+                // Offsets count from inside the border.
+                let edged = ks
+                edged.m = Edges { t: ks.m.t + s.bw, r: ks.m.r + s.bw, b: ks.m.b + s.bw, l: ks.m.l + s.bw }
+                flow_child(t, m, k, edged, at, Ink { under: .None, ..ink }, mut v)
+            } else if ks.z > z && (next is .None || ks.z < (next ?? 0)) { next = .Some(ks.z) }
+        }
+        let .Some(up) = next else { break }
+        z = up
+    }
+    any
+}
+
+/// A block that mixes text with elements is a line of text: its children sit side by side.
+@budget(max_heap_allocs: 0)
+priv fn flow_dir(s: Spec, b: Brood) -> Dir {
+    if s.d is .Block && b.texts > 0 && b.texts < b.flow { .Row } else { s.d }
+}
+
+/// Opens the container that lays out the children in the flow.
+priv fn open_flow(n: Node, s: Spec, brood: Brood, size: ui.Box, padding: ui.Insets, mut v: ui.View<Msg>) -> ui.Group {
+    let b = size
+    let pad = padding
+    let dir = flow_dir(s, brood)
+    let g = match dir {
+        .Row => {
+            b.gap = s.gx
+            b.align = to_align(s.ai)
+            b.justify = to_justify(s.jc)
+            if s.d is .Block { b.gap = 0.0; b.align = if n.tag is .Button { .Center } else { .Baseline }; b.justify = .Start }
+            v.open_row("c", b)
+        }
+        .Grid => {
+            b.gap = s.gx
+            // Rows and columns share one gap in `ui`; cells carry the difference below them.
+            if brood.flow > 0 { pad.bottom -= s.gy - s.gx }
+            let tracks: [ui.GridTrack; 32] = [ui.GridTrack.Fr { n: 1.0 }; 32]
+            let cols = std.num.clamp<u64>(s.cols.to_u64(), 1, 32)
+            v.open_grid("c", b, tracks[0..cols])
+        }
+        .Col => {
+            b.gap = s.gy
+            b.align = to_align(s.ai)
+            b.justify = to_justify(s.jc)
+            v.open_col("c", b)
+        }
+        .Block => {
+            // A button centres its content in its height.
+            if n.tag is .Button { b.justify = .Center }
+            v.open_col("c", b)
+        }
+    }
+    set_pad(mut v, pad)
+    g
+}
+
+/// The children in the flow, inside the container `open_flow` opened.
+priv fn flow_kids(t: Tree, m: Media, n: Node, s: Spec, brood: Brood, ink: Ink, click: u32, mut v: ui.View<Msg>) {
+    let dir = flow_dir(s, brood)
+    let ai: Cross = if s.d is .Block { if dir is .Row { .Start } else { .Stretch } } else if s.ai is .Unset { .Stretch } else { s.ai }
+    let below = if dir is .Grid { s.gy - s.gx } else { 0.0 }
+    let base = Place { dir, ai, jc: s.jc, click, below, grower: brood.grower }
+    let count = n.kids.len()
+    let i: u64 = 0
+    while i < count {
+        let .Some(k) = t.nodes.get_view(n.kids[i]) else { i += 1; continue }
+        if !(k.tag is .Text) {
+            let ks = node_spec(t, k)
+            if !ks.hide && !ks.abs { flow_child(t, m, k, ks, base, ink, mut v) }
+            i += 1
+            continue
+        }
+        // Text nodes next to each other are one run.
+        let last = i + 1
+        while last < count && t.nodes.get_view(n.kids[last]) is .Some(next) && next.tag is .Text { last += 1 }
+        if last == i + 1 {
+            if k.text.len() > 0 { text_item(k.id, k.text, s, dir, ai, below, ink, mut v) }
+        } else {
+            let joined = ""
+            for j in i..last {
+                if t.nodes.get_view(n.kids[j]) is .Some(part) { joined.push(part.text) }
+            }
+            if joined.len() > 0 { text_item(k.id, joined, s, dir, ai, below, ink, mut v) }
+        }
+        i = last
+    }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn one_word(x: str) -> bool {
+    for i in 0..x.len() {
+        let c = x.byte(i)
+        if c == ' ' || c == '\n' { return false }
+    }
+    true
+}
+
+/// A run of text as an item of a `dir` container whose spec is `s`.
+priv fn text_item(id: u32, plain: str, s: Spec, dir: Dir, ai: Cross, below: f32, ink: Ink, mut v: ui.View<Msg>) {
+    let line = ink.line()
+    let set = ink.fs * LINE
+    // Half of what the line height adds to the font's own height; negative for tight lines.
+    let half = (line - set) * 0.5
+    let single = s.trunc || s.clamp == 1 || one_word(plain)
+    let w: ui.Sizing = if dir is .Row || (dir is .Col && !(ai is .Stretch | .Unset)) { .Hug } else { .Fill }
+    let st = ui.Style {
+        font: ink.font()
+        color: .Some(css_color(ink.fg, ink.under))
+        pressed_color: match ink.press_fg { .Some(c) => .Some(css_color(c, ink.under)), .None => .None }
+        inherit_hover: ink.press_fg is .Some(_)
+    }
+    // The host wraps any run taller than 2.2 times its size, so loose single lines get padding.
+    let slack: f32 = if single { if line > ink.fs * 2.0 { (line - ink.fs * 2.0) * 0.5 } else { 0.0 } } else if half > 0.0 { half } else { 0.0 }
+    st.pad = ltrb(0.0, slack, 0.0, slack)
+    let style = v.style(st)
+    let tight = !single && half < 0.0
+    if tight || below != 0.0 {
+        let g = v.open_col("", ui.Box { w, snap: true })
+        v.decl.id[v.decl.len() - 1] = node_key(id).child("w")
+        set_pad(mut v, ltrb(0.0, if tight { half } else { 0.0 }, 0.0, (if tight { half } else { 0.0 }) + below))
+        text_run(id, plain, ink.up, w, single, line, set, slack, s.clamp, style, mut v)
+        v.end(move g)
+    } else {
+        text_run(id, plain, ink.up, w, single, line, set, slack, s.clamp, style, mut v)
+    }
+}
+
+priv fn text_run(id: u32, plain: str, up: bool, w: ui.Sizing, single: bool, line: f32, set: f32, slack: f32, clamp: u32, style: ui.StyleId, mut v: ui.View<Msg>) {
+    let h: ui.Sizing = if single { points(line) } else { .Hug }
+    if up { v.text_box("", std.text.upper(plain), w, h, style) } else { v.text_box("", plain, w, h, style) }
+    let at = v.decl.len() - 1
+    v.decl.id[at] = node_key(id)
+    if !single {
+        if slack > 0.0 { v.decl.min_h[at] = line }
+        // Only whole lines are drawn, so two spare points hide rounding and show nothing.
+        if clamp > 1 { v.decl.max_h[at] = set * clamp.to_f32() + slack * 2.0 + 2.0 }
+    }
+}

@@ -1,0 +1,100 @@
+{
+ "kind": "cpu",
+ "app": "nochrome",
+ "n": 4,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 0.62,
+  "availableMb": 7534,
+  "swapUsedMb": 7855,
+  "busy": 0.022
+ },
+ "after": {
+  "load1": 0.94,
+  "availableMb": 7753,
+  "swapUsedMb": 7838
+ },
+ "noisy": false,
+ "playing": {
+  "seconds": 20.011743511999956,
+  "cpuSeconds": 0.6939660000000001,
+  "mpvSeconds": 0.41,
+  "cpuPercent": 3.4677937960971086,
+  "gpuPercent": 4.214096905121286,
+  "processes": [
+   {
+    "pid": 869453,
+    "name": "kiln",
+    "cpuSeconds": 0.46
+   },
+   {
+    "pid": 869479,
+    "name": "host",
+    "cpuSeconds": 0.23
+   },
+   {
+    "pid": 869528,
+    "name": "mpv",
+    "cpuSeconds": 0.41
+   }
+  ],
+  "framesPerSecond": 3.8
+ },
+ "bare": {
+  "seconds": 20.010598836000078,
+  "cpuSeconds": 0.525388,
+  "mpvSeconds": 0.42,
+  "cpuPercent": 2.6255486120425364,
+  "gpuPercent": 2.828908423178175,
+  "processes": [
+   {
+    "pid": 869453,
+    "name": "kiln",
+    "cpuSeconds": 0.34
+   },
+   {
+    "pid": 869479,
+    "name": "host",
+    "cpuSeconds": 0.19
+   },
+   {
+    "pid": 869528,
+    "name": "mpv",
+    "cpuSeconds": 0.42
+   }
+  ],
+  "framesPerSecond": 3.8
+ },
+ "paused": {
+  "seconds": 20.01205098599987,
+  "cpuSeconds": 0.088814,
+  "mpvSeconds": 0,
+  "cpuPercent": 0.44380258706183057,
+  "gpuPercent": 0,
+  "processes": [
+   {
+    "pid": 869453,
+    "name": "kiln",
+    "cpuSeconds": 0.09
+   },
+   {
+    "pid": 869479,
+    "name": "host",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 869528,
+    "name": "mpv",
+    "cpuSeconds": 0
+   }
+  ],
+  "framesPerSecond": 0
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "kind": "size",
+ "app": "counter-electron",
+ "n": 1,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "bytes": 287966909,
+ "mediaBytes": 0,
+ "files": 72,
+ "zstdBytes": 97795656,
+ "zstdLevel": 19,
+ "parts": [
+  {
+   "part": "dist/electron/Counter-linux-x64/Counter",
+   "bytes": 235674952
+  },
+  {
+   "part": "dist/electron/Counter-linux-x64/resources.pak",
+   "bytes": 13429579
+  },
+  {
+   "part": "dist/electron/Counter-linux-x64/icudtl.dat",
+   "bytes": 10824576
+  },
+  {
+   "part": "dist/electron/Counter-linux-x64/locales",
+   "bytes": 8007893
+  },
+  {
+   "part": "dist/electron/Counter-linux-x64/LICENSES.chromium.html",
+   "bytes": 5608861
+  },
+  {
+   "part": "dist/electron/Counter-linux-x64/libvk_swiftshader.so",
+   "bytes": 4575112
+  },
+  {
+   "part": "dist/electron/Counter-linux-x64/libffmpeg.so",
+   "bytes": 2794960
+  },
+  {
+   "part": "dist/electron/Counter-linux-x64/libvulkan.so.1",
+   "bytes": 2509752
+  }
+ ],
+ "systemPackages": []
+}

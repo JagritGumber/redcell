@@ -1,0 +1,1 @@
+{ "extends": "../../tsconfig.json", "compilerOptions": { "lib": ["esnext", "dom"] }, "include": ["src", "counter", "*.ts"] }

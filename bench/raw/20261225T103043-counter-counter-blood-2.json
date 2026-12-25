@@ -1,0 +1,252 @@
+{
+ "kind": "counter",
+ "app": "counter-blood",
+ "n": 2,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 2.4,
+  "availableMb": 7834,
+  "swapUsedMb": 10610,
+  "busy": 0.074
+ },
+ "after": {
+  "load1": 1.57,
+  "availableMb": 7867,
+  "swapUsedMb": 10130
+ },
+ "noisy": false,
+ "marks": {
+  "window": 129.85,
+  "content": 129.85,
+  "settled": 129.85,
+  "captures": 54,
+  "longestGapMs": 26.147
+ },
+ "idleSeconds": 30,
+ "memory": {
+  "pssKb": 22376,
+  "swapPssKb": 0,
+  "ussKb": 17896,
+  "gpuKb": 48068,
+  "cgroupKb": 67108,
+  "processes": [
+   {
+    "pid": 820056,
+    "name": "counter",
+    "pssKb": 22376,
+    "swapPssKb": 0,
+    "ussKb": 17896,
+    "anonKb": 12444,
+    "fileKb": 9902,
+    "shmemKb": 30,
+    "gpuKb": 48068
+   }
+  ],
+  "outside": [
+   {
+    "name": "dbus-daemon",
+    "pssKb": 524
+   },
+   {
+    "name": "dconf-service",
+    "pssKb": 43
+   },
+   {
+    "name": "Xwayland",
+    "pssKb": 23416
+   },
+   {
+    "name": "at-spi-bus-launcher",
+    "pssKb": 356
+   },
+   {
+    "name": "dbus-broker-launch",
+    "pssKb": 282
+   },
+   {
+    "name": "dbus-broker",
+    "pssKb": 226
+   },
+   {
+    "name": "xdg-desktop-portal",
+    "pssKb": 1217
+   },
+   {
+    "name": "xdg-permission-store",
+    "pssKb": 43
+   },
+   {
+    "name": "xdg-document-portal",
+    "pssKb": 387
+   },
+   {
+    "name": "wl-copy",
+    "pssKb": 186
+   }
+  ],
+  "system": {
+   "files": 42,
+   "bytes": 51358420,
+   "biggest": [
+    [
+     "/usr/lib/libvulkan_intel.so",
+     29512832
+    ],
+    [
+     "/usr/lib/libstdc++.so.6.0.36",
+     3312664
+    ],
+    [
+     "/usr/lib/libc.so.6",
+     2440544
+    ],
+    [
+     "/usr/lib/libSPIRV-Tools.so",
+     2026256
+    ],
+    [
+     "/usr/lib/libharfbuzz.so.0.61510.0",
+     1716368
+    ],
+    [
+     "/usr/lib/libglib-2.0.so.0.9000.1",
+     1592776
+    ],
+    [
+     "/usr/lib/libzstd.so.1.5.7",
+     1451976
+    ],
+    [
+     "/usr/lib/libfreetype.so.6.20.7",
+     1243080
+    ],
+    [
+     "/usr/lib/libm.so.6",
+     1075616
+    ],
+    [
+     "/usr/lib/libpcre2-8.so.0.16.1",
+     850224
+    ],
+    [
+     "/usr/share/fonts/TTF/DejaVuSans.ttf",
+     759720
+    ],
+    [
+     "/usr/lib/libvulkan.so.1.4.363",
+     698368
+    ]
+   ]
+  }
+ },
+ "presses": [
+  {
+   "down": 396019695601999,
+   "up": 396019725630052,
+   "seen": 396019731228049
+  },
+  {
+   "down": 396020040611758,
+   "up": 396020070630514,
+   "seen": 396020081299992
+  },
+  {
+   "down": 396020398288696,
+   "up": 396020428404472,
+   "seen": 396020448829037
+  },
+  {
+   "down": 396020764884575,
+   "up": 396020794847145,
+   "seen": 396020815309849
+  },
+  {
+   "down": 396021125374120,
+   "up": 396021155377873,
+   "seen": 396021165620506
+  },
+  {
+   "down": 396021484898256,
+   "up": 396021514899937,
+   "seen": 396021532558992
+  },
+  {
+   "down": 396021850372078,
+   "up": 396021880408772,
+   "seen": 396021899281124
+  },
+  {
+   "down": 396022206879448,
+   "up": 396022236852897,
+   "seen": 396022249677257
+  },
+  {
+   "down": 396022562633953,
+   "up": 396022592543931,
+   "seen": 396022599649047
+  },
+  {
+   "down": 396022918720235,
+   "up": 396022948772311,
+   "seen": 396022966826425
+  },
+  {
+   "down": 396023270753396,
+   "up": 396023300668356,
+   "seen": 396023316331053
+  },
+  {
+   "down": 396023629793974,
+   "up": 396023659807847,
+   "seen": 396023666959073
+  },
+  {
+   "down": 396023978518939,
+   "up": 396024008516036,
+   "seen": 396024017351257
+  },
+  {
+   "down": 396024336583657,
+   "up": 396024366679904,
+   "seen": 396024383123693
+  },
+  {
+   "down": 396024685209879,
+   "up": 396024715185229,
+   "seen": 396024729373304
+  },
+  {
+   "down": 396025041775329,
+   "up": 396025071756739,
+   "seen": 396025079515923
+  },
+  {
+   "down": 396025394255242,
+   "up": 396025424241795,
+   "seen": 396025430642362
+  },
+  {
+   "down": 396025748531476,
+   "up": 396025778544869,
+   "seen": 396025795965396
+  },
+  {
+   "down": 396026108748667,
+   "up": 396026138774863,
+   "seen": 396026145836499
+  },
+  {
+   "down": 396026456366408,
+   "up": 396026486338838,
+   "seen": 396026495966547
+  }
+ ],
+ "xwayland": false
+}

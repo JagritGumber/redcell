@@ -1,0 +1,67 @@
+/// Phase 0 proof: one button, stdin wakes the window, stdout carries clicks to Bun.
+namespace spike
+
+@derive(Copy, Eq) enum Msg { Click, Readable }
+
+struct State {
+    label: str = "waiting for React"
+    pending: std.bytes.Bytes
+    eof: bool = false
+    dirty: bool = false
+}
+
+fn draw_ui(s: State, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(24.0) })
+    v.col("root", ui.Box { h: .Fill, gap: 12.0, style: root }) { mut v =>
+        v.text("count", s.label, ui.StyleId.none())
+        v.button("add", "Add one", .Click)
+    }
+}
+
+/// One bounded read per wake; every complete line replaces the label.
+fn pump(mut s: State) needs { std.sys.Stdio } {
+    let n = std.sys.Stdio.read_in(mut s.pending) catch { std.sys.IoError { .. } => 0 }
+    if n == 0 { s.eof = true; return }
+    let text = s.pending.to_str() ?? ""
+    let lines = text.split("\n")
+    let i: u64 = 0
+    while i + 1 < lines.len() {
+        s.label = lines[i].clone()
+        s.dirty = true
+        i += 1
+    }
+    s.pending.clear()
+    s.pending.push_str(lines[lines.len() - 1])
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let r = ui.app.Runner.open<ui.app.Main, Msg>()
+        defer r.close()
+        let s = State { pending: std.bytes.Bytes.with_capacity(65536) }
+        while r.next(
+            mut s,
+            { s, mut sh =>
+                sh.window(ui.app.MAIN, "spike", 320.0, 160.0)
+                if !s.eof { sh.fd(0i32, .Readable) }
+            },
+            { _id, s, mut v => draw_ui(s, mut v) },
+            { mut s, move m, mut cmds =>
+                match m {
+                    .Click => { let _ = try std.sys.Stdio.write_out(std.bytes.of_str("click ${ui.WindowHost.now_ns()}\n")) }
+                    .Readable => {
+                        pump(mut s)
+                        if s.eof { cmds.quit() }
+                    }
+                }
+            },
+        ) {
+            if s.dirty {
+                s.dirty = false
+                let _ = try std.sys.Stdio.write_out(std.bytes.of_str("shown ${ui.WindowHost.now_ns()} ${s.label}\n"))
+            }
+        }
+    }
+    0
+}

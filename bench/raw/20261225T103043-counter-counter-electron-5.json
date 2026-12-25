@@ -1,0 +1,318 @@
+{
+ "kind": "counter",
+ "app": "counter-electron",
+ "n": 5,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 0.67,
+  "availableMb": 7588,
+  "swapUsedMb": 7904,
+  "busy": 0.02
+ },
+ "after": {
+  "load1": 0.56,
+  "availableMb": 7446,
+  "swapUsedMb": 7901
+ },
+ "noisy": false,
+ "marks": {
+  "window": 626.51,
+  "content": 626.51,
+  "settled": 626.51,
+  "captures": 83,
+  "longestGapMs": 17.416
+ },
+ "idleSeconds": 30,
+ "memory": {
+  "pssKb": 281572,
+  "swapPssKb": 0,
+  "ussKb": 139316,
+  "gpuKb": 34112,
+  "cgroupKb": 375512,
+  "processes": [
+   {
+    "pid": 846045,
+    "name": "Counter",
+    "pssKb": 99184,
+    "swapPssKb": 0,
+    "ussKb": 58124,
+    "anonKb": 31380,
+    "fileKb": 67250,
+    "shmemKb": 554,
+    "gpuKb": 0
+   },
+   {
+    "pid": 846064,
+    "name": "Counter zygote",
+    "pssKb": 15927,
+    "swapPssKb": 0,
+    "ussKb": 820,
+    "anonKb": 5782,
+    "fileKb": 10145,
+    "shmemKb": 0,
+    "gpuKb": 0
+   },
+   {
+    "pid": 846065,
+    "name": "Counter zygote",
+    "pssKb": 14408,
+    "swapPssKb": 0,
+    "ussKb": 496,
+    "anonKb": 3769,
+    "fileKb": 10638,
+    "shmemKb": 0,
+    "gpuKb": 0
+   },
+   {
+    "pid": 846067,
+    "name": "Counter zygote",
+    "pssKb": 4582,
+    "swapPssKb": 0,
+    "ussKb": 260,
+    "anonKb": 3849,
+    "fileKb": 732,
+    "shmemKb": 0,
+    "gpuKb": 0
+   },
+   {
+    "pid": 846098,
+    "name": "Counter gpu-process",
+    "pssKb": 72247,
+    "swapPssKb": 0,
+    "ussKb": 40584,
+    "anonKb": 18518,
+    "fileKb": 53484,
+    "shmemKb": 245,
+    "gpuKb": 34112
+   },
+   {
+    "pid": 846104,
+    "name": "Counter utility network",
+    "pssKb": 27206,
+    "swapPssKb": 0,
+    "ussKb": 12580,
+    "anonKb": 12012,
+    "fileKb": 15129,
+    "shmemKb": 65,
+    "gpuKb": 0
+   },
+   {
+    "pid": 846108,
+    "name": "Counter renderer",
+    "pssKb": 48018,
+    "swapPssKb": 0,
+    "ussKb": 26452,
+    "anonKb": 12907,
+    "fileKb": 34857,
+    "shmemKb": 253,
+    "gpuKb": 0
+   }
+  ],
+  "outside": [
+   {
+    "name": "dbus-daemon",
+    "pssKb": 633
+   },
+   {
+    "name": "dconf-service",
+    "pssKb": 45
+   },
+   {
+    "name": "Xwayland",
+    "pssKb": 23707
+   },
+   {
+    "name": "at-spi-bus-launcher",
+    "pssKb": 356
+   },
+   {
+    "name": "dbus-broker-launch",
+    "pssKb": 291
+   },
+   {
+    "name": "dbus-broker",
+    "pssKb": 239
+   },
+   {
+    "name": "xdg-desktop-portal",
+    "pssKb": 1325
+   },
+   {
+    "name": "xdg-permission-store",
+    "pssKb": 45
+   },
+   {
+    "name": "xdg-document-portal",
+    "pssKb": 392
+   },
+   {
+    "name": "wl-copy",
+    "pssKb": 187
+   }
+  ],
+  "system": {
+   "files": 130,
+   "bytes": 402205935,
+   "biggest": [
+    [
+     "/usr/lib/libLLVM.so.23.1",
+     153667328
+    ],
+    [
+     "/usr/lib/libgallium-26.3.1-arch3.4.so",
+     65682536
+    ],
+    [
+     "/usr/lib/dri/iHD_drv_video.so",
+     41806048
+    ],
+    [
+     "/usr/lib/libicudata.so.78.3",
+     33112920
+    ],
+    [
+     "/usr/lib/libvulkan_intel.so",
+     29512832
+    ],
+    [
+     "/usr/lib/libgtk-3.so.0.2420.32",
+     8139352
+    ],
+    [
+     "/usr/lib/libglycin-2.so.0",
+     4774504
+    ],
+    [
+     "/usr/lib/libleancrypto.so.1.9.1",
+     3988008
+    ],
+    [
+     "/usr/lib/libstdc++.so.6.0.36",
+     3312664
+    ],
+    [
+     "/usr/lib/locale/locale-archive",
+     3069120
+    ],
+    [
+     "/usr/lib/libgnutls.so.30.42.0",
+     2492488
+    ],
+    [
+     "/usr/lib/libc.so.6",
+     2440544
+    ]
+   ]
+  }
+ },
+ "presses": [
+  {
+   "down": 396808203489452,
+   "up": 396808233468726,
+   "seen": 396808263145570
+  },
+  {
+   "down": 396808581868573,
+   "up": 396808611875962,
+   "seen": 396808646871758
+  },
+  {
+   "down": 396808959356010,
+   "up": 396808989279169,
+   "seen": 396808996045586
+  },
+  {
+   "down": 396809316280109,
+   "up": 396809346303288,
+   "seen": 396809380820292
+  },
+  {
+   "down": 396809687135918,
+   "up": 396809717130369,
+   "seen": 396809747578553
+  },
+  {
+   "down": 396810067826996,
+   "up": 396810097971161,
+   "seen": 396810131402362
+  },
+  {
+   "down": 396810441599986,
+   "up": 396810471586252,
+   "seen": 396810498155486
+  },
+  {
+   "down": 396810802387239,
+   "up": 396810832383409,
+   "seen": 396810865277385
+  },
+  {
+   "down": 396811170289081,
+   "up": 396811200303151,
+   "seen": 396811232141733
+  },
+  {
+   "down": 396811543149971,
+   "up": 396811573246224,
+   "seen": 396811598607330
+  },
+  {
+   "down": 396811917615901,
+   "up": 396811947642989,
+   "seen": 396811981565021
+  },
+  {
+   "down": 396812296655882,
+   "up": 396812326601413,
+   "seen": 396812349368736
+  },
+  {
+   "down": 396812662897498,
+   "up": 396812692924569,
+   "seen": 396812716054397
+  },
+  {
+   "down": 396813033787668,
+   "up": 396813063787290,
+   "seen": 396813099600543
+  },
+  {
+   "down": 396813417164890,
+   "up": 396813447162089,
+   "seen": 396813483206545
+  },
+  {
+   "down": 396813796928761,
+   "up": 396813827227116,
+   "seen": 396813849635615
+  },
+  {
+   "down": 396814167024960,
+   "up": 396814197037975,
+   "seen": 396814233321976
+  },
+  {
+   "down": 396814548174329,
+   "up": 396814578220469,
+   "seen": 396814600585978
+  },
+  {
+   "down": 396814917680579,
+   "up": 396814947779532,
+   "seen": 396814983663597
+  },
+  {
+   "down": 396815300483909,
+   "up": 396815330509033,
+   "seen": 396815366911063
+  }
+ ],
+ "xwayland": false
+}

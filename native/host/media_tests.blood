@@ -1,0 +1,388 @@
+namespace host
+
+/// A media store whose window only counts: `live` holds the uploads not yet released.
+priv struct Desk { t: Tree, m: Media, live: Vec<u32> = [], uploads: u64 = 0, decodes: u64 = 0, order: Vec<str> = [], sizes: Map<u32, (u32, u32)> }
+
+priv fn desk() -> Desk { Desk { t: Tree.new(.None), m: Media.new(), sizes: Map.new() } }
+
+priv const ICON: str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" width=\"24\" height=\"24\"><path fill=\"currentColor\" d=\"M0 0h8v4h-8z\"/></svg>"
+priv const PLAIN: str = "<svg viewBox=\"0 0 8 8\"><rect width=\"8\" height=\"8\" fill=\"#102030\"/></svg>"
+
+priv fn put(mut d: Desk, move n: Node, s: Spec) {
+    let it = move n
+    it.style = it.id
+    let up = d.t.nodes.index_of_opt(it.parent) ?? 0
+    let all = d.t.nodes.values_view_mut()
+    all[up].kids.push(it.id)
+    d.t.styles.insert(it.id, s)
+    d.t.nodes.insert(it.id, move it)
+}
+
+priv fn img(mut d: Desk, id: u32, src: str, s: Spec) { put(mut d, Node { id, tag: .Img, src: src.clone() }, s) }
+priv fn icon(mut d: Desk, id: u32, parent: u32, doc: str, s: Spec) { put(mut d, Node { id, tag: .Svg, parent, svg: doc.clone() }, s) }
+priv fn square(pt: f32) -> Spec { Spec { w: .Some(pt), h: .Some(pt) } }
+priv fn drop_node(mut d: Desk, parent: u32, id: u32) { let _ = try d.t.remove(parent, id) }
+
+/// The lowest free id, as the renderer hands them out.
+priv fn upload(mut d: Desk, i: u64, px: image.Image) {
+    let id: u32 = 1
+    while d.live.contains(id) { id += 1 }
+    d.live.push(id)
+    d.uploads += 1
+    d.sizes.insert(id, (px.w, px.h))
+    uploaded(mut d.m, i, ui.ImageId { raw: id })
+}
+
+priv fn work(mut d: Desk, resting: bool) needs { std.sys.Fs } {
+    while (if resting { next_icon(d.m) } else { next_wait(d.m) }) is .Some(i) {
+        if !resting && load(mut d.m, i) { d.decodes += 1; d.order.push(d.m.pics[i].src.clone()); continue }
+        if bake(mut d.m, i) is .Some(px) { upload(mut d, i, px) }
+    }
+    settle_pics(mut d.m)
+    for gone in d.m.trash { d.live.retain { x => x != gone.raw } }
+    d.m.trash.clear()
+    // Nothing may name a released upload, and nothing uploaded may be forgotten.
+    for x in d.m.by_node.values_view() { assert d.live.contains(x.raw) }
+    for x in d.m.by_color.values_view() { assert d.live.contains(x.raw) }
+    let held: u64 = 0
+    for p in d.m.pics { if !p.image.is_none() { held += 1; assert p.users > 0 } }
+    assert held == d.live.len() && d.m.index.len() == held + waiting(d)
+}
+
+priv fn waiting(d: Desk) -> u64 {
+    let n: u64 = 0
+    for p in d.m.pics { if p.state is .Wait | .Bad | .Full { n += 1 } }
+    n
+}
+
+/// `sync` and `step` without a window.
+priv fn synced(mut d: Desk) needs { std.sys.Fs } { plan(mut d.m, d.t); work(mut d, true) }
+priv fn stepped(mut d: Desk) needs { std.sys.Fs } { work(mut d, false) }
+
+priv fn size_of_node(d: Desk, id: u32) -> (u32, u32) {
+    let .Some(x) = d.m.lookup(id) else { return (0, 0) }
+    d.sizes.lookup(x.raw) ?? (0, 0)
+}
+
+priv fn picture_of(w: u32, h: u32) -> image.Image {
+    let px: Vec<u8> = []
+    for y in 0..h { for x in 0..w { px.push((x & 255).to_u8()); px.push((y & 255).to_u8()); px.push(90); px.push(255) } }
+    image.Image { w, h, pixels: move px }
+}
+
+priv fn fill_disk() needs { std.sys.Fs } fails { std.sys.IoError, image.Error } {
+    std.sys.Fs.write("/a.jpg", image.jpeg_encode(picture_of(160, 160), 90)?)?
+    std.sys.Fs.write("/wide.png", image.png_encode(picture_of(64, 32))?)?
+    std.sys.Fs.write("/c.webp", image.webp_encode(picture_of(20, 20))?)?
+    std.sys.Fs.write("/bad.jpg", b"\xff\xd8\xff not a jpeg")?
+    std.sys.Fs.write("/empty.png", [])?
+    let cut = image.jpeg_encode(picture_of(64, 64), 90)?
+    cut.truncate(cut.len() / 3)
+    std.sys.Fs.write("/cut.jpg", cut)?
+}
+
+test "media: files wait for step, and are decoded at the size shown" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        d.m.scale = 2.0
+        img(mut d, 1, "/a.jpg", square(30.0))
+        img(mut d, 2, "/wide.png", Spec { w: .Some(16.0) })
+        img(mut d, 3, "/c.webp", square(40.0))
+        img(mut d, 4, "/a.jpg", Spec { w: .Some(20.0), sq: true })
+        img(mut d, 5, "/a.jpg", Spec { wp: .Some(100.0) })
+        synced(mut d)
+        assert d.m.pending() && d.uploads == 0 && d.m.lookup(1) is .None
+        stepped(mut d)
+        assert !d.m.pending() && d.uploads == 5
+        assert size_of_node(d, 1) == (60, 60)
+        assert size_of_node(d, 2) == (32, 16)
+        assert size_of_node(d, 3) == (20, 20)
+        assert size_of_node(d, 4) == (40, 40)
+        assert size_of_node(d, 5) == (160, 160)
+    }
+}
+
+test "media: decoded pixels are the picture" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        for path in ["/a.jpg", "/wide.png"] {
+            let d = desk()
+            img(mut d, 1, path, Spec { h: .Some(16.0) })
+            plan(mut d.m, d.t)
+            assert load(mut d.m, 0) && !load(mut d.m, 0)
+            let .Some(px) = bake(mut d.m, 0) else { assert false; return }
+            let at = (8 * px.w.to_u64() + px.w.to_u64() / 2) * 4
+            let full: i32 = if path == "/a.jpg" { 80 } else { 32 }
+            assert (px.pixels[at].to_i32() - full).abs() < 9
+            assert (px.pixels[at + 2].to_i32() - 90).abs() < 6 && px.pixels[at + 3] == 255
+        }
+    }
+}
+
+test "media: one upload per file and size, freed with its last user" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        for id in 1..=6u32 { img(mut d, id, "/a.jpg", square(if id <= 4 { 40.0 } else { 20.0 })) }
+        synced(mut d)
+        stepped(mut d)
+        assert d.uploads == 2 && d.live.len() == 2
+        assert d.m.lookup(1) == d.m.lookup(4) && d.m.lookup(1) != d.m.lookup(5)
+        for id in 1..=3u32 { drop_node(mut d, 0, id) }
+        synced(mut d)
+        assert d.live.len() == 2 && d.m.lookup(4) is .Some(_) && d.m.lookup(1) is .None
+        drop_node(mut d, 0, 4)
+        synced(mut d)
+        assert d.live.len() == 1
+        drop_node(mut d, 0, 5)
+        drop_node(mut d, 0, 6)
+        synced(mut d)
+        assert d.live.len() == 0 && d.m.by_node.len() == 0 && d.uploads == 2
+    }
+}
+
+test "media: a changing list does not leak, and unchanged commits do nothing" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        let next: u32 = 1
+        for round in 0..60u32 {
+            img(mut d, next, "/a.jpg", square(10.0 + (round % 7).to_f32()))
+            icon(mut d, next + 1, 0, ICON, Spec { w: .Some(8.0 + (round % 5).to_f32()), h: .Some(8.0), fg: .Some(round << 8 | 255) })
+            next += 2
+            if round >= 3 { drop_node(mut d, 0, next - 8); drop_node(mut d, 0, next - 7) }
+            synced(mut d)
+            stepped(mut d)
+            assert d.live.len() <= 6 && d.m.pics.len() <= 8
+        }
+        let uploads = d.uploads
+        let rev = d.m.rev
+        for _i in 0..5 { synced(mut d); stepped(mut d) }
+        assert d.uploads == uploads && d.m.rev == rev
+    }
+}
+
+test "media: the old picture stays until the new one is ready" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        img(mut d, 1, "/a.jpg", square(20.0))
+        synced(mut d)
+        stepped(mut d)
+        let old = d.m.lookup(1)
+        let at = d.t.nodes.index_of_opt(1) ?? 0
+        let all = d.t.nodes.values_view_mut()
+        all[at].src = "/wide.png"
+        synced(mut d)
+        assert d.m.lookup(1) == old && old is .Some(_)
+        let rev = d.m.rev
+        stepped(mut d)
+        assert d.m.lookup(1) is .Some(_) && d.m.lookup(1) != old && d.m.rev != rev && d.live.len() == 1
+        d.m.scale = 1.5
+        synced(mut d)
+        stepped(mut d)
+        assert size_of_node(d, 1) == (30, 30) && d.live.len() == 1
+    }
+}
+
+test "media: bad files stay empty and are reported once" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        let bad = ["/bad.jpg", "/empty.png", "/cut.jpg", "/gone.png", "/"]
+        for i in 0..5 { img(mut d, i.to_u32() + 1, bad[i], square(20.0)) }
+        img(mut d, 6, "/gone.png", square(50.0))
+        img(mut d, 7, "", square(50.0))
+        synced(mut d)
+        stepped(mut d)
+        // A cut JPEG may still hold a usable picture; the others hold none.
+        for id in [1u32, 2, 4, 5, 6, 7] { assert d.m.lookup(id) is .None }
+        let gone: u64 = 0
+        for line in d.m.notes { if line.contains("/gone.png") { gone += 1 } }
+        assert gone == 1 && d.m.pending()
+        let notes = d.m.notes.len()
+        for _i in 0..3 { synced(mut d); stepped(mut d) }
+        assert d.m.notes.len() == notes
+        d.m.notes.clear()
+        assert !d.m.pending()
+    }
+}
+
+test "media: icons are ready after sync in every colour their text can take" {
+    provide { std.sys.MemFs } {
+        let d = desk()
+        let red: u32 = 0xFF0000FF
+        let green: u32 = 0x00FF00FF
+        let blue: u32 = 0x0000FFFF
+        let grey: u32 = 0x888888FF
+        put(mut d, Node { id: 1, tag: .Box }, Spec { fg: .Some(red), ghover: .Some(StatePaint { fg: .Some(grey) }) })
+        put(mut d, Node { id: 2, tag: .Button, parent: 1 }, Spec { fg: .Some(green), hover: .Some(StatePaint { fg: .Some(blue) }) })
+        icon(mut d, 3, 2, ICON, square(16.0))
+        icon(mut d, 4, 0, ICON, square(16.0))
+        icon(mut d, 5, 2, PLAIN, square(16.0))
+        synced(mut d)
+        // The colour only hovering shows waits for `step`; until then the resting one stands in.
+        assert d.m.pending() && d.uploads == 3 && d.m.lookup_color(3, blue) == d.m.lookup(3)
+        stepped(mut d)
+        assert !d.m.pending() && d.uploads == 4
+        let rest = d.m.lookup(3)
+        assert rest is .Some(_) && d.m.lookup_color(3, green) == rest
+        assert d.m.lookup_color(3, blue) is .Some(_) && d.m.lookup_color(3, blue) != rest
+        // Beyond the button's own colour nothing is inherited, so grey was never made.
+        assert d.m.lookup_color(3, grey) == rest
+        assert d.m.lookup(4) is .Some(_) && d.m.lookup(4) != rest
+        assert d.m.lookup_color(5, blue) == d.m.lookup(5)
+        drop_node(mut d, 0, 1)
+        synced(mut d)
+        assert d.live.len() == 1 && d.m.lookup_color(3, blue) is .None
+    }
+}
+
+test "media: icon pixels carry the colour, also where they are empty" {
+    let p = Pic { is_svg: true, src: ICON, tinted: true, w: 16, h: 16, color: 0x20C06080 }
+    let px = draw_svg(p, 1.0)?
+    assert px.w == 16 && px.h == 16
+    let top = (2 * 16 + 8) * 4
+    let low = (13 * 16 + 8) * 4
+    assert (px.pixels[top].to_i32() - 0x20).abs() < 3 && (px.pixels[top + 1].to_i32() - 0xC0).abs() < 3 && px.pixels[top + 3] == 0x80
+    assert px.pixels[low] == 0x20 && px.pixels[low + 1] == 0xC0 && px.pixels[low + 2] == 0x60 && px.pixels[low + 3] == 0
+    let own = draw_svg(Pic { is_svg: true, src: ICON, tinted: true }, 1.5)?
+    assert own.w == 36 && own.h == 36
+}
+
+test "media: measured sizes replace the guess, with some slack" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        img(mut d, 1, "/a.jpg", Spec { wp: .Some(100.0), sq: true })
+        synced(mut d)
+        assert see(mut d.m, 0, 50.0, 50.0)
+        synced(mut d)
+        stepped(mut d)
+        assert d.uploads == 1 && size_of_node(d, 1) == (50, 50)
+        assert !see(mut d.m, 0, 53.0, 53.0) && !see(mut d.m, 0, 35.0, 35.0) && !see(mut d.m, 0, 0.0, 9.0)
+        assert see(mut d.m, 0, 80.0, 80.0)
+        synced(mut d)
+        assert size_of_node(d, 1) == (50, 50)
+        stepped(mut d)
+        assert size_of_node(d, 1) == (80, 80) && d.live.len() == 1
+    }
+}
+
+test "media: a picture the window refuses is tried again when one is freed" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        img(mut d, 1, "/a.jpg", square(20.0))
+        synced(mut d)
+        stepped(mut d)
+        img(mut d, 2, "/wide.png", square(20.0))
+        synced(mut d)
+        uploaded(mut d.m, 1, ui.ImageId.none())
+        settle_pics(mut d.m)
+        assert d.m.lookup(2) is .None && d.m.notes.len() == 1 && d.m.pics[1].state is .Full
+        drop_node(mut d, 0, 1)
+        synced(mut d)
+        stepped(mut d)
+        assert d.m.lookup(2) is .Some(_) && d.live.len() == 1
+    }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn look_often(m: Media) -> u64 {
+    let hits: u64 = 0
+    for i in 0..500u32 {
+        if m.lookup(i % 4) is .Some(_) { hits += 1 }
+        if m.lookup_color(i % 4, 0xFF) is .Some(_) { hits += 1 }
+    }
+    hits
+}
+
+test "media: lookups do not allocate" {
+    provide { std.sys.MemFs } {
+        let d = desk()
+        icon(mut d, 1, 0, ICON, square(16.0))
+        icon(mut d, 2, 0, PLAIN, square(16.0))
+        synced(mut d)
+        assert look_often(d.m) == 500
+    }
+}
+
+test "media: fit keeps the shape and never enlarges" {
+    assert fit(100, 50, 0, 0, 40) == (40, 20)
+    assert fit(100, 50, 10, 0, 40) == (10, 5)
+    assert fit(100, 50, 0, 10, 40) == (20, 10)
+    assert fit(100, 50, 200, 30, 40) == (100, 30)
+    assert fit(4000, 1, 0, 0, 40) == (40, 1)
+}
+
+test "media: another size of the same file stands in until the exact one is ready" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        img(mut d, 1, "/a.jpg", square(20.0))
+        img(mut d, 2, "/a.jpg", square(50.0))
+        synced(mut d)
+        stepped(mut d)
+        assert d.decodes == 1 && d.uploads == 2
+        // The new node takes the largest, also when its last user leaves in the same commit.
+        drop_node(mut d, 0, 2)
+        img(mut d, 3, "/a.jpg", square(120.0))
+        img(mut d, 4, "/wide.png", square(20.0))
+        synced(mut d)
+        assert size_of_node(d, 3) == (50, 50) && d.m.lookup(4) is .None && d.m.pending()
+        stepped(mut d)
+        assert size_of_node(d, 3) == (120, 120) && size_of_node(d, 4) == (20, 20)
+        assert d.live.len() == 3 && d.m.raw is .None
+        let uploads = d.uploads
+        d.t.styles.insert(3, square(108.0))
+        synced(mut d)
+        assert !d.m.pending() && size_of_node(d, 3) == (120, 120)
+        d.t.styles.insert(3, square(60.0))
+        synced(mut d)
+        assert d.m.pending() && size_of_node(d, 3) == (120, 120)
+        stepped(mut d)
+        assert size_of_node(d, 3) == (60, 60) && d.uploads == uploads + 1
+    }
+}
+
+test "media: visible files are decoded in tree order, hidden ones only once shown" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        put(mut d, Node { id: 1, tag: .Box }, Spec { hide: true })
+        put(mut d, Node { id: 2, tag: .Img, parent: 1, src: "/a.jpg" }, square(20.0))
+        icon(mut d, 3, 1, ICON, square(16.0))
+        img(mut d, 5, "/c.webp", square(10.0))
+        put(mut d, Node { id: 4, tag: .Box }, Spec {})
+        put(mut d, Node { id: 6, tag: .Img, parent: 4, src: "/wide.png" }, square(16.0))
+        let _ = try d.t.place(0, 4, .Some(5))
+        synced(mut d)
+        assert d.uploads == 0 && d.m.pending()
+        stepped(mut d)
+        assert !d.m.pending() && d.order.len() == 2 && d.order[0] == "/wide.png" && d.order[1] == "/c.webp"
+        d.t.styles.insert(1, Spec {})
+        synced(mut d)
+        assert d.m.lookup(3) is .Some(_) && d.m.lookup(2) is .None && d.m.pending()
+        stepped(mut d)
+        assert d.m.lookup(2) is .Some(_) && !d.m.pending()
+        // Hiding again keeps what is there.
+        d.t.styles.insert(1, Spec { hide: true })
+        synced(mut d)
+        assert d.m.lookup(2) is .Some(_) && d.live.len() == 4
+    }
+}
+
+test "media: a file over the size limit is refused, not read" {
+    provide { std.sys.MemFs } {
+        let big: Vec<u8> = [0]
+        while big.len() <= MAX_PICTURE_FILE { let more = big.clone(); big.append_copy(more) }
+        std.sys.Fs.write("/big.jpg", big)?
+        let d = desk()
+        img(mut d, 1, "/big.jpg", square(20.0))
+        synced(mut d)
+        stepped(mut d)
+        assert d.m.lookup(1) is .None && d.m.notes.len() == 1
+    }
+}

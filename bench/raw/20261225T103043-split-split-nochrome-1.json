@@ -1,0 +1,388 @@
+{
+ "kind": "split",
+ "app": "split-nochrome",
+ "n": 1,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 0.92,
+  "availableMb": 7412,
+  "swapUsedMb": 7829,
+  "busy": 0.052
+ },
+ "after": {
+  "load1": 0.87,
+  "availableMb": 7462,
+  "swapUsedMb": 7771
+ },
+ "noisy": false,
+ "split": [
+  {
+   "inputToHost": 0.508047,
+   "hostToBun": 0.151201,
+   "react": 6.112055,
+   "bunToHost": 0.110907,
+   "layoutAndDraw": 1.340402,
+   "toScreen": 11.669606,
+   "roundTrip": 7.714565
+  },
+  {
+   "inputToHost": 0.584157,
+   "hostToBun": 0.196692,
+   "react": 0.658045,
+   "bunToHost": 0.117538,
+   "layoutAndDraw": 1.260946,
+   "toScreen": 3.686721,
+   "roundTrip": 2.233221
+  },
+  {
+   "inputToHost": 0.569635,
+   "hostToBun": 0.239498,
+   "react": 0.654399,
+   "bunToHost": 0.022885,
+   "layoutAndDraw": 1.617566,
+   "toScreen": 19.204317,
+   "roundTrip": 2.534348
+  },
+  {
+   "inputToHost": 0.543741,
+   "hostToBun": 0.261141,
+   "react": 1.160268,
+   "bunToHost": 0.057932,
+   "layoutAndDraw": 1.699914,
+   "toScreen": 6.699247,
+   "roundTrip": 3.179255
+  },
+  {
+   "inputToHost": 0.565866,
+   "hostToBun": 0.216726,
+   "react": 1.043228,
+   "bunToHost": 0.110315,
+   "layoutAndDraw": 1.464692,
+   "toScreen": 6.081785,
+   "roundTrip": 2.834961
+  },
+  {
+   "inputToHost": 0.521422,
+   "hostToBun": 0.242877,
+   "react": 1.077472,
+   "bunToHost": 0.058012,
+   "layoutAndDraw": 1.818346,
+   "toScreen": 10.690953,
+   "roundTrip": 3.196707
+  },
+  {
+   "inputToHost": 0.638924,
+   "hostToBun": 0.234468,
+   "react": 0.972127,
+   "bunToHost": 0.053351,
+   "layoutAndDraw": 1.562659,
+   "toScreen": 5.472296,
+   "roundTrip": 2.822605
+  },
+  {
+   "inputToHost": 0.921411,
+   "hostToBun": 0.26052,
+   "react": 0.900273,
+   "bunToHost": 0.011979,
+   "layoutAndDraw": 2.01844,
+   "toScreen": 12.987773,
+   "roundTrip": 3.191212
+  },
+  {
+   "inputToHost": 0.620679,
+   "hostToBun": 0.245021,
+   "react": 1.21964,
+   "bunToHost": 0.055172,
+   "layoutAndDraw": 1.508015,
+   "toScreen": 6.071349,
+   "roundTrip": 3.027848
+  },
+  {
+   "inputToHost": 0.630365,
+   "hostToBun": 0.208255,
+   "react": 1.097708,
+   "bunToHost": 0.060582,
+   "layoutAndDraw": 1.612324,
+   "toScreen": 17.359582,
+   "roundTrip": 2.978869
+  },
+  {
+   "inputToHost": 0.698674,
+   "hostToBun": 0.248021,
+   "react": 1.304532,
+   "bunToHost": 0.054487,
+   "layoutAndDraw": 1.614687,
+   "toScreen": 9.349558,
+   "roundTrip": 3.221727
+  },
+  {
+   "inputToHost": 0.415841,
+   "hostToBun": 0.170043,
+   "react": 0.887639,
+   "bunToHost": 0.063792,
+   "layoutAndDraw": 1.013851,
+   "toScreen": 4.079837,
+   "roundTrip": 2.135325
+  },
+  {
+   "inputToHost": 0.706757,
+   "hostToBun": 0.215446,
+   "react": 1.375927,
+   "bunToHost": 0.027132,
+   "layoutAndDraw": 1.390144,
+   "toScreen": 18.813981,
+   "roundTrip": 3.008649
+  },
+  {
+   "inputToHost": 0.354903,
+   "hostToBun": 0.173615,
+   "react": 0.722828,
+   "bunToHost": 0.026085,
+   "layoutAndDraw": 1.367676,
+   "toScreen": 13.5692,
+   "roundTrip": 2.290204
+  },
+  {
+   "inputToHost": 0.58727,
+   "hostToBun": 0.19139,
+   "react": 0.742159,
+   "bunToHost": 0.010438,
+   "layoutAndDraw": 1.259391,
+   "toScreen": 3.51062,
+   "roundTrip": 2.203378
+  },
+  {
+   "inputToHost": 0.403218,
+   "hostToBun": 0.163624,
+   "react": 0.91076,
+   "bunToHost": 0.017083,
+   "layoutAndDraw": 1.514344,
+   "toScreen": 13.663489,
+   "roundTrip": 2.605811
+  },
+  {
+   "inputToHost": 0.244055,
+   "hostToBun": 0.104835,
+   "react": 0.533926,
+   "bunToHost": 0.05245,
+   "layoutAndDraw": 0.679276,
+   "toScreen": 11.680689,
+   "roundTrip": 1.370487
+  },
+  {
+   "inputToHost": 0.594673,
+   "hostToBun": 0.274571,
+   "react": 1.013103,
+   "bunToHost": 0.040228,
+   "layoutAndDraw": 1.701527,
+   "toScreen": 8.724326,
+   "roundTrip": 3.029429
+  },
+  {
+   "inputToHost": 0.501234,
+   "hostToBun": 0.156717,
+   "react": 0.82292,
+   "bunToHost": 0.070113,
+   "layoutAndDraw": 1.363103,
+   "toScreen": 12.930049,
+   "roundTrip": 2.412853
+  },
+  {
+   "inputToHost": 0.332714,
+   "hostToBun": 0.312286,
+   "react": 0.784182,
+   "bunToHost": 0.105973,
+   "layoutAndDraw": 1.210744,
+   "toScreen": 13.893277,
+   "roundTrip": 2.413185
+  },
+  {
+   "inputToHost": 0.444987,
+   "hostToBun": 0.238946,
+   "react": 0.847213,
+   "bunToHost": 0.11103,
+   "layoutAndDraw": 1.303737,
+   "toScreen": 13.298502,
+   "roundTrip": 2.500926
+  },
+  {
+   "inputToHost": 0.578556,
+   "hostToBun": 0.262359,
+   "react": 0.806624,
+   "bunToHost": 0.104944,
+   "layoutAndDraw": 1.222145,
+   "toScreen": 19.234255,
+   "roundTrip": 2.396072
+  },
+  {
+   "inputToHost": 0.644775,
+   "hostToBun": 0.238319,
+   "react": 0.996777,
+   "bunToHost": 0.118047,
+   "layoutAndDraw": 1.615037,
+   "toScreen": 18.013775,
+   "roundTrip": 2.96818
+  },
+  {
+   "inputToHost": 0.622209,
+   "hostToBun": 0.249728,
+   "react": 0.686697,
+   "bunToHost": 0.104658,
+   "layoutAndDraw": 1.255156,
+   "toScreen": 17.879847,
+   "roundTrip": 2.296239
+  },
+  {
+   "inputToHost": 0.584323,
+   "hostToBun": 0.222046,
+   "react": 0.733863,
+   "bunToHost": 0.139661,
+   "layoutAndDraw": 1.808874,
+   "toScreen": 16.088557,
+   "roundTrip": 2.904444
+  },
+  {
+   "inputToHost": 2.826707,
+   "hostToBun": 0.20818,
+   "react": 1.093708,
+   "bunToHost": 0.037072,
+   "layoutAndDraw": 1.453239,
+   "toScreen": 14.100439,
+   "roundTrip": 2.792199
+  },
+  {
+   "inputToHost": 0.503697,
+   "hostToBun": 0.189629,
+   "react": 0.818082,
+   "bunToHost": 0.030781,
+   "layoutAndDraw": 1.369213,
+   "toScreen": 11.760403,
+   "roundTrip": 2.407705
+  },
+  {
+   "inputToHost": 0.582025,
+   "hostToBun": 0.203498,
+   "react": 0.87852,
+   "bunToHost": 0.074115,
+   "layoutAndDraw": 1.375581,
+   "toScreen": 5.826525,
+   "roundTrip": 2.531714
+  },
+  {
+   "inputToHost": 0.528398,
+   "hostToBun": 0.270147,
+   "react": 0.833579,
+   "bunToHost": 0.107703,
+   "layoutAndDraw": 1.223106,
+   "toScreen": 5.530199,
+   "roundTrip": 2.434535
+  },
+  {
+   "inputToHost": 0.352173,
+   "hostToBun": 0.122855,
+   "react": 0.422321,
+   "bunToHost": 0.003098,
+   "layoutAndDraw": 0.809808,
+   "toScreen": 6.607945,
+   "roundTrip": 1.358082
+  },
+  {
+   "inputToHost": 0.587055,
+   "hostToBun": 0.219114,
+   "react": 0.79099,
+   "bunToHost": 0.110624,
+   "layoutAndDraw": 1.213018,
+   "toScreen": 10.933191,
+   "roundTrip": 2.333746
+  },
+  {
+   "inputToHost": 0.731052,
+   "hostToBun": 0.417744,
+   "react": 1.320616,
+   "bunToHost": 0.08043,
+   "layoutAndDraw": 1.55045,
+   "toScreen": 4.004311,
+   "roundTrip": 3.36924
+  },
+  {
+   "inputToHost": 0.649571,
+   "hostToBun": 0.225107,
+   "react": 1.975885,
+   "bunToHost": 0.019486,
+   "layoutAndDraw": 1.463256,
+   "toScreen": 5.354253,
+   "roundTrip": 3.683734
+  },
+  {
+   "inputToHost": 3.353089,
+   "hostToBun": 0.139111,
+   "react": 1.38034,
+   "bunToHost": 0.091305,
+   "layoutAndDraw": 1.246369,
+   "toScreen": 14.124758,
+   "roundTrip": 2.857125
+  },
+  {
+   "inputToHost": 0.59666,
+   "hostToBun": 0.255052,
+   "react": 1.318472,
+   "bunToHost": 0.068401,
+   "layoutAndDraw": 1.597242,
+   "toScreen": 3.104118,
+   "roundTrip": 3.239167
+  },
+  {
+   "inputToHost": 0.637773,
+   "hostToBun": 0.254025,
+   "react": 1.018528,
+   "bunToHost": 0.023591,
+   "layoutAndDraw": 1.267787,
+   "toScreen": 4.811143,
+   "roundTrip": 2.563931
+  },
+  {
+   "inputToHost": 0.593081,
+   "hostToBun": 0.226023,
+   "react": 0.828602,
+   "bunToHost": 0.061351,
+   "layoutAndDraw": 1.479077,
+   "toScreen": 5.401971,
+   "roundTrip": 2.595053
+  },
+  {
+   "inputToHost": 0.92472,
+   "hostToBun": 0.233108,
+   "react": 0.618035,
+   "bunToHost": 0.080406,
+   "layoutAndDraw": 1.135737,
+   "toScreen": 17.636282,
+   "roundTrip": 2.067286
+  },
+  {
+   "inputToHost": 0.572533,
+   "hostToBun": 0.220809,
+   "react": 0.692326,
+   "bunToHost": 0.071524,
+   "layoutAndDraw": 1.271694,
+   "toScreen": 10.010278,
+   "roundTrip": 2.256353
+  },
+  {
+   "inputToHost": 0.563728,
+   "hostToBun": 0.238723,
+   "react": 0.84358,
+   "bunToHost": 0.026184,
+   "layoutAndDraw": 1.433602,
+   "toScreen": 9.054826,
+   "roundTrip": 2.542089
+  }
+ ],
+ "pressed": 40
+}

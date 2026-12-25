@@ -1,0 +1,134 @@
+Characters neither the run's face nor the fallback has are drawn from an installed font that has them.
+--- a/pkg/ui/linux/text_linux.c
++++ b/pkg/ui/linux/text_linux.c
+@@ -40,6 +40,9 @@
+ #define GLYPH_MAX_PX 256u
+ // The fallback face takes the slot after the last registrable one.
+ #define FALLBACK_SLOT UI_FACE_SLOTS
++// nochrome: faces found while running, for characters neither face has (Chinese, Japanese, Korean...).
++#define EXTRA_FACES   6u
++#define NO_FACE_MEMO  256u
+ 
+ // Where a face slot's glyphs come from: a font file and the face inside it.
+ typedef struct {
+@@ -73,7 +76,8 @@
+     uint32_t gid;
+     uint32_t cluster;
+     float    adv, dx, dy;
+-    bool     fb;
++    // 0: the run's face, 1: the fallback face, 2 and up: an extra face.
++    uint8_t  fb;
+ } Shaped;
+ 
+ // One cached shaped run: keyed by (font_key, fb_key, byte_len, bytes[0..byte_len]).
+@@ -103,6 +107,10 @@
+     float        scale;
+     FaceFile     faces[UI_FACE_SLOTS];
+     FaceFile     fallback;
++    FaceFile     extra[EXTRA_FACES];
++    uint32_t     extra_n;
++    // Characters no installed font has, so Fontconfig is asked once.
++    uint32_t     no_face[NO_FACE_MEMO];
+     SizedFont    fonts[FONT_CACHE];
+     uint64_t     clock;
+     GlyphEntry   glyphs[GLYPH_CAP];
+@@ -278,6 +286,9 @@
+     const FaceFile *ff;
+     if (slot == FALLBACK_SLOT) {
+         ff = &t->fallback;
++    } else if (slot > FALLBACK_SLOT) {
++        if (slot - FALLBACK_SLOT > t->extra_n) return NULL;
++        ff = &t->extra[slot - FALLBACK_SLOT - 1u];
+     } else {
+         if (slot >= UI_FACE_SLOTS || !t->faces[slot].set) slot = 0;
+         ff = &t->faces[slot];
+@@ -400,6 +411,56 @@
+     return e;
+ }
+ 
++// Opens the face of an extra slot at the size of 'like', or NULL.
++static SizedFont *extra_font(UiText *t, uint32_t which, const SizedFont *like) {
++    float pt = (float)(like->key & 0xFFFFu) / 4.0f / t->scale;
++    return get_font(t, FALLBACK_SLOT + 1u + which, (uint16_t)lrintf(pt * 16.0f));
++}
++
++// The extra face that has 'ch', found through Fontconfig the first time; UINT32_MAX when there is none.
++static uint32_t extra_face(UiText *t, uint32_t ch, const SizedFont *like) {
++    // Controls, joiners, variation selectors and private use draw nothing.
++    if (ch < 0x20u || (ch >= 0x200Bu && ch <= 0x200Fu) || (ch >= 0xFE00u && ch <= 0xFE0Fu) || (ch >= 0xE000u && ch <= 0xF8FFu)) return UINT32_MAX;
++    if (t->no_face[ch % NO_FACE_MEMO] == ch) return UINT32_MAX;
++    for (uint32_t i = 0; i < t->extra_n; i++) {
++        SizedFont *x = extra_font(t, i, like);
++        if (x && FT_Get_Char_Index(x->ft, ch)) return i;
++    }
++    uint32_t found = UINT32_MAX;
++    FcCharSet *set = t->extra_n < EXTRA_FACES ? FcCharSetCreate() : NULL;
++    FcPattern *pat = set ? FcPatternCreate() : NULL;
++    if (pat) {
++        FcResult res;
++        FcCharSetAddChar(set, ch);
++        FcPatternAddCharSet(pat, FC_CHARSET, set);
++        FcPatternAddString(pat, FC_FAMILY, (const FcChar8 *)"sans-serif");
++        FcPatternAddBool(pat, FC_COLOR, FcFalse);
++        FcConfigSubstitute(NULL, pat, FcMatchPattern);
++        FcDefaultSubstitute(pat);
++        FcPattern *m = FcFontMatch(NULL, pat, &res);
++        FcChar8 *file = NULL;
++        FcCharSet *has = NULL;
++        int index = 0;
++        if (m && FcPatternGetCharSet(m, FC_CHARSET, 0, &has) == FcResultMatch && FcCharSetHasChar(has, ch) &&
++            FcPatternGetString(m, FC_FILE, 0, &file) == FcResultMatch && file) {
++            if (FcPatternGetInteger(m, FC_INDEX, 0, &index) != FcResultMatch) index = 0;
++            FaceFile *x = &t->extra[t->extra_n];
++            snprintf(x->path, sizeof(x->path), "%s", (const char *)file);
++            x->index = index;
++            x->set = true;
++            found = t->extra_n++;
++            // A face that cannot be opened at this size (colour bitmaps) keeps its slot and draws nothing.
++            SizedFont *f = extra_font(t, found, like);
++            if (!f || !FT_Get_Char_Index(f->ft, ch)) found = UINT32_MAX;
++        }
++        if (m) FcPatternDestroy(m);
++        FcPatternDestroy(pat);
++    }
++    if (set) FcCharSetDestroy(set);
++    if (found == UINT32_MAX) t->no_face[ch % NO_FACE_MEMO] = ch;
++    return found;
++}
++
+ static uint64_t hash_shape_key(uint32_t font_key, uint32_t fb_key, const uint8_t *s, uint32_t len) {
+     uint64_t h = 0xcbf29ce484222325uLL;
+     uint64_t hdr = ((uint64_t)font_key << 32) | (uint64_t)fb_key;
+@@ -464,12 +525,20 @@
+             .gid = info[i].codepoint, .cluster = info[i].cluster,
+             .adv = (float)pos[i].x_advance / 64.0f,
+             .dx = (float)pos[i].x_offset / 64.0f, .dy = (float)pos[i].y_offset / 64.0f,
+-            .fb = false,
++            .fb = 0u,
+         };
+         if (g.gid == 0 && fb) {
+             FT_UInt fg = FT_Get_Char_Index(fb->ft, ui_utf8_scalar_at(s, len, g.cluster));
+             if (fg && FT_Load_Glyph(fb->ft, fg, FT_LOAD_DEFAULT | FT_LOAD_TARGET_LIGHT) == 0) {
+-                g = (Shaped){ .gid = fg, .cluster = g.cluster, .adv = (float)fb->ft->glyph->advance.x / 64.0f, .fb = true };
++                g = (Shaped){ .gid = fg, .cluster = g.cluster, .adv = (float)fb->ft->glyph->advance.x / 64.0f, .fb = 1u };
++            } else {
++                uint32_t ch = ui_utf8_scalar_at(s, len, g.cluster);
++                uint32_t which = extra_face(t, ch, f);
++                SizedFont *x = which == UINT32_MAX ? NULL : extra_font(t, which, f);
++                FT_UInt xg = x ? FT_Get_Char_Index(x->ft, ch) : 0u;
++                if (xg && FT_Load_Glyph(x->ft, xg, FT_LOAD_DEFAULT | FT_LOAD_TARGET_LIGHT) == 0) {
++                    g = (Shaped){ .gid = xg, .cluster = g.cluster, .adv = (float)x->ft->glyph->advance.x / 64.0f, .fb = (uint8_t)(2u + which) };
++                }
+             }
+         }
+         t->shaped[i] = g;
+@@ -539,7 +608,8 @@
+     float pen = x_px;
+     for (uint32_t i = i0; i < i1; i++) {
+         const Shaped *g = &shaped[i];
+-        emit_glyph(t, em, g->fb ? fb : f, g->gid, pen + g->dx, base_px, g->dy);
++        SizedFont *from = g->fb == 0u ? f : (g->fb == 1u ? fb : extra_font(t, g->fb - 2u, f));
++        if (from) emit_glyph(t, em, from, g->gid, pen + g->dx, base_px, g->dy);
+         pen += g->adv;
+     }
+ }

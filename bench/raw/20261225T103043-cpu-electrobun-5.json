@@ -1,0 +1,130 @@
+{
+ "kind": "cpu",
+ "app": "electrobun",
+ "n": 5,
+ "session": "20261225T103043",
+ "quick": false,
+ "commit": "3b694be",
+ "runs": 5,
+ "kernel": "7.3.4-1-cachyos",
+ "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+ "governor": "powersave",
+ "power": "mains",
+ "before": {
+  "load1": 0.41,
+  "availableMb": 8087,
+  "swapUsedMb": 8273,
+  "busy": 0.016
+ },
+ "after": {
+  "load1": 0.47,
+  "availableMb": 8165,
+  "swapUsedMb": 8211
+ },
+ "noisy": false,
+ "playing": {
+  "seconds": 20.01537507300079,
+  "cpuSeconds": 1.871257,
+  "mpvSeconds": 0.42,
+  "cpuPercent": 9.349097846905615,
+  "gpuPercent": 2.280122067837814,
+  "processes": [
+   {
+    "pid": 873731,
+    "name": "launcher",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 873757,
+    "name": "bun",
+    "cpuSeconds": 0.87
+   },
+   {
+    "pid": 873790,
+    "name": "WebKitNetworkProcess",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 873792,
+    "name": "WebKitWebProcess",
+    "cpuSeconds": 1.01
+   },
+   {
+    "pid": 873917,
+    "name": "mpv",
+    "cpuSeconds": 0.42
+   }
+  ],
+  "framesPerSecond": 3.8
+ },
+ "bare": {
+  "seconds": 20.017319372000173,
+  "cpuSeconds": 1.166409,
+  "mpvSeconds": 0.41,
+  "cpuPercent": 5.826999001832132,
+  "gpuPercent": 0.5609366664602519,
+  "processes": [
+   {
+    "pid": 873731,
+    "name": "launcher",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 873757,
+    "name": "bun",
+    "cpuSeconds": 0.62
+   },
+   {
+    "pid": 873790,
+    "name": "WebKitNetworkProcess",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 873792,
+    "name": "WebKitWebProcess",
+    "cpuSeconds": 0.55
+   },
+   {
+    "pid": 873917,
+    "name": "mpv",
+    "cpuSeconds": 0.41
+   }
+  ],
+  "framesPerSecond": 3.8
+ },
+ "paused": {
+  "seconds": 20.01024401899986,
+  "cpuSeconds": 0.15962,
+  "mpvSeconds": 0,
+  "cpuPercent": 0.797691421696006,
+  "gpuPercent": 0,
+  "processes": [
+   {
+    "pid": 873731,
+    "name": "launcher",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 873757,
+    "name": "bun",
+    "cpuSeconds": 0.15
+   },
+   {
+    "pid": 873790,
+    "name": "WebKitNetworkProcess",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 873792,
+    "name": "WebKitWebProcess",
+    "cpuSeconds": 0
+   },
+   {
+    "pid": 873917,
+    "name": "mpv",
+    "cpuSeconds": 0
+   }
+  ],
+  "framesPerSecond": 0
+ }
+}

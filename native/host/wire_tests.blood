@@ -1,0 +1,105 @@
+namespace host
+
+priv fn spec_of(text: str) -> Spec fails { std.json.Bad, Fault } { read_spec(std.json.Cursor.new(text))? }
+
+priv fn event(m: Msg) -> str {
+    let out = std.bytes.Bytes.new()
+    put_event(mut out, m)
+    out.to_str() ?? "not utf-8"
+}
+
+test "style: every documented key" {
+    let s = spec_of(r#"{"d":"grid","cols":3,"gap":8,"gx":4,"ai":"center","as":"end","jc":"between","p":[1,2,3,4],"m":[-1,0,0.5,2],"grow":1,"shrink":0,"hide":1,"w":10,"h":11,"wp":50,"hp":100,"minw":1,"maxw":2,"minh":3,"maxh":4,"sq":1,"rel":1,"abs":1,"t":-5,"r_":6,"b":7,"l":8,"z":-10,"ov":"hidden","sy":1}"#)?
+    assert s.d is .Grid
+    assert s.cols == 3 && s.gx == 4.0 && s.gy == 8.0
+    assert s.ai is .Center && s.self_ is .End && s.jc is .Between
+    assert s.p == .Some(Edges { t: 1.0, r: 2.0, b: 3.0, l: 4.0 })
+    assert s.m == Edges { t: -1.0, r: 0.0, b: 0.5, l: 2.0 }
+    assert s.grow && !s.shrink && s.hide && s.sq && s.rel && s.abs && s.clip && s.scroll_y
+    assert s.w == .Some(10.0) && s.h == .Some(11.0) && s.wp == .Some(50.0) && s.hp == .Some(100.0)
+    assert s.minw == 1.0 && s.maxw == 2.0 && s.minh == 3.0 && s.maxh == 4.0
+    assert s.t == .Some(-5.0) && s.r_ == .Some(6.0) && s.b == .Some(7.0) && s.l == .Some(8.0) && s.z == -10
+}
+
+test "style: paint, text, state and motion" {
+    let s = spec_of(r#"{"bg":4294967295,"fg":255,"grad":{"from":1,"to":2,"dir":"b"},"bw":1,"bc":3,"r":9999,"op":0.5,"sh":{"b":10,"y":-2,"a":0.25},"fs":14,"lh":20,"fw":600,"ff":"display","ta":"right","trunc":1,"clamp":2,"tab":1,"ls":-0.02,"up":1,"hover":{"bg":9,"op":0.75},"active":{"fg":8},"focus":{"bc":7},"ghover":{},"group":1,"cur":"pointer","tr":150,"start":{"op":0,"y":8}}"#)?
+    assert s.bg == .Some(0xFFFF_FFFF) && s.fg == .Some(255) && s.bc == .Some(3)
+    assert s.grad_from == .Some(1) && s.grad_to == 2 && s.grad_down
+    assert s.bw == 1.0 && s.r == 9999.0 && s.op == 0.5
+    assert s.sh_b == 10.0 && s.sh_y == -2.0 && s.sh_a == 0.25
+    assert s.fs == .Some(14.0) && s.lh == .Some(20.0) && s.fw == .Some(600) && s.display == .Some(true)
+    assert s.ta is .Some(.Right)
+    assert s.trunc && s.clamp == 2 && s.tab == .Some(true) && s.ls == .Some(-0.02) && s.up == .Some(true)
+    assert s.hover == .Some(StatePaint { bg: .Some(9), op: .Some(0.75) })
+    assert s.active == .Some(StatePaint { fg: .Some(8) }) && s.focus == .Some(StatePaint { bc: .Some(7) })
+    assert s.ghover == .Some(StatePaint {}) && s.group && s.pointer
+    assert s.tr_ms == 150.0 && s.start_op == .Some(0.0) && s.start_y == 8.0
+}
+
+test "style: gap order does not matter and unknown keys are ignored" {
+    let s = spec_of(r#"{"gy":1,"future":{"a":[1,{"b":null}]},"gap":6}"#)?
+    assert s.gx == 6.0 && s.gy == 1.0
+    let d = spec_of("{}")?
+    assert d.d is .Block && d.shrink && d.op == 1.0 && d.p is .None
+}
+
+test "style: bad values fail instead of trapping" {
+    for text in [r#"{"bg":4294967296}"#, r#"{"bg":-1}"#, r#"{"p":[1,2,3]}"#, r#"{"p":[1,2,3,4,5]}"#, r#"{"d":"table"}"#, r#"{"w":"10"}"#, r#"{"ai":3}"#, "[1]", "{"] {
+        let got: Option<Spec> = try spec_of(text)
+        assert got is .None
+    }
+    assert spec_of(r#"{"z":1e300,"w":1e300,"cols":0}"#)?.w == .Some(1.0e7)
+}
+
+test "hello: all fields, defaults, and other lines" {
+    let h = hello_of(r#"{"hello":{"title":"A \"b\" \u00e9 🎵","w":800,"h":600,"minW":300,"minH":200,"bg":255,"fonts":[{"face":"sans","path":"/a b.ttf","weight":400},{"face":"display","path":"/c.ttf","weight":800}]}}"#)?
+    let .Some(x) = h else { assert false; return }
+    assert x.title == "A \"b\" é 🎵"
+    assert x.w == 800.0 && x.h == 600.0 && x.min_w == 300.0 && x.min_h == 200.0 && x.bg == .Some(255)
+    assert x.fonts.len() == 2 && !x.fonts[0].display && x.fonts[1].display && x.fonts[1].weight == 800
+    assert x.fonts[0].path == "/a b.ttf"
+    let .Some(d) = hello_of(r#"{"hello":{}}"#)? else { assert false; return }
+    assert d.w == 1200.0 && d.h == 760.0
+    assert hello_of(r#"{"seq":1,"ops":[]}"#)? is .None
+    let bad: Option<Option<Hello>> = try hello_of("nope")
+    assert bad is .None
+}
+
+test "events: plain shapes" {
+    assert event(.Click(7)) == "{\"e\":\"click\",\"id\":7}\n"
+    assert event(.Dbl(4294967295)) == "{\"e\":\"dbl\",\"id\":4294967295}\n"
+    assert event(.Submit(1)) == "{\"e\":\"submit\",\"id\":1}\n"
+    assert event(.Focus(1)) == "{\"e\":\"focus\",\"id\":1}\n"
+    assert event(.Blur(1)) == "{\"e\":\"blur\",\"id\":1}\n"
+    assert event(.Closed) == "{\"e\":\"closed\"}\n"
+    assert event(.Readable) == "" && event(.Focus(0)) == ""
+    let p = event(.Pointer { id: 3, ph: .Move, x: 1.5, y: -2.0, w: 100.0, h: 40.25 })
+    assert std.json.Cursor.new(p).field("ph")?.as_str()? == "move" && std.json.Cursor.new(p).field("x")?.as_f64()? == 1.5 && std.json.Cursor.new(p).field("y")?.as_f64()? == -2.0
+    assert std.json.Cursor.new(p).field("w")?.as_f64()? == 100.0 && std.json.Cursor.new(p).field("h")?.as_f64()? == 40.25
+    let r = event(.Resize { w: 640.0, h: std.f32.NAN })
+    assert std.json.Cursor.new(r).field("w")?.as_f64()? == 640.0 && std.json.Cursor.new(r).field("h")?.as_f64()? == 0.0
+}
+
+test "events: key modifiers use DOM names" {
+    assert event(.Key { key: "a", mods: ui.Mods {} }) == "{\"e\":\"key\",\"key\":\"a\",\"mods\":{}}\n"
+    assert event(.Key { key: "\"", mods: ui.Mods { cmd: true, shift: true, opt: true, ctrl: true } })
+        == "{\"e\":\"key\",\"key\":\"\\\"\",\"mods\":{\"ctrl\":true,\"shift\":true,\"alt\":true,\"meta\":true}}\n"
+}
+
+test "events: strings survive quotes, controls and non-ASCII" {
+    let c: str = ""
+    for i in 0..128u32 { c.push(std.text.from_utf8([i.to_u8()])?) }
+    c.push("é漢字🎵\u{2028}")
+    let line = event(.Change { id: 2, v: c.clone() })
+    let body: [u8] = line
+    for i in 0..body.len() - 1 { assert body[i] >= ' ' }
+    assert std.json.Cursor.new(line).field("v")?.as_str()? == c
+}
+
+test "events: ready, shown, err" {
+    let out = std.bytes.Bytes.new()
+    put_ready(mut out, 800.0, 600.0, 1.25)
+    put_shown(mut out, 12, 18446744073709551615)
+    put_err(mut out, "a\nb")
+    assert out.to_str()? == "{\"e\":\"ready\",\"w\":800.0,\"h\":600.0,\"scale\":1.25}\n{\"e\":\"shown\",\"seq\":12,\"t\":18446744073709551615}\n{\"e\":\"err\",\"msg\":\"a\\nb\"}\n"
+}

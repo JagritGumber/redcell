@@ -1,0 +1,22 @@
+{
+  "name": "@nochrome/player",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/App.tsx",
+    "./web": "./src/web.tsx",
+    "./demo-player": "./src/demo-player.ts"
+  },
+  "scripts": {
+    "start": "bun src/native.tsx",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@nochrome/audio": "workspace:*",
+    "@nochrome/react-blood": "workspace:*",
+    "@nochrome/tailwind": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
