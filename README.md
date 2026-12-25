@@ -1,4 +1,4 @@
-# nochrome
+# redcell
 
 ![Kiln, a music player, showing a shelf of fourteen records](media/library.png)
 
@@ -41,7 +41,7 @@ this folder. When you play your own music, Kiln keeps the covers and tags it fou
 
 Kiln, the player, built three times from the same React source. Medians of five runs on the same laptop.
 
-| | nochrome | Electrobun | Electron |
+| | redcell | Electrobun | Electron |
 |---|---:|---:|---:|
 | Memory, all processes (PSS) | 84 MB | 307 MB | 296 MB |
 | Start to first visible frame | 149 ms | 602 ms | 485 ms |
@@ -52,7 +52,7 @@ Kiln, the player, built three times from the same React source. Medians of five 
 | CPU while paused, of one core | **0.44%** | 0.92% | 0.08% |
 
 **Where it loses.** Electron has faster clicks at the 90th percentile and does less while paused. The lead in the
-median click is too small to call a win. With only one button on the screen, nochrome holds more GPU memory
+median click is too small to call a win. With only one button on the screen, redcell holds more GPU memory
 than either: 43 MB against 33 and 36.
 
 **What React costs.** Next to the same one-button window written in Blood alone, React and Bun add 33 MB of memory, 86 MB on disk and 0.9 ms
