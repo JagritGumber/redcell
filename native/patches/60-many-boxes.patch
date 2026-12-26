@@ -1,0 +1,38 @@
+A first frame with more boxes than there was room for grows the list instead of stopping the program.
+Many nodes can be looked up in one pass over the page.
+--- a/pkg/ui/view.blood
++++ b/pkg/ui/view.blood
+@@ -2672,7 +2672,7 @@
+ /// Interpolate the fixed width and/or height of the target node (open container, just-closed
+ /// container, or leaf) before placement. Fill and Hug remain constraints. Use the style's
+ /// transition, or REFLOW by default.
+-@budget(max_heap_allocs: 0)
++// redcell: no `max_heap_allocs: 0` here; `sprung` has room for the last frame's boxes, not this one's.
+ pub fn View.spring_size<Msg>(mut v: View<Msg>) {
+     let .Some(node) = last_scoped_node(v) else { return }
+     let n = v.decl.sprung.len()
+--- a/pkg/ui/step.blood
++++ b/pkg/ui/step.blood
+@@ -399,6 +399,22 @@
+     .Some(w.slab.shown.presented[u])
+ }
+ 
++/// redcell: `rect_of` for many nodes in drawing order. `rect_of` looks through the whole page every time;
++/// this starts at `at`, just after the last one found.
++@budget(max_heap_allocs: 0)
++pub fn Scene.next_rect_of<Msg>(w: ui.Scene<Msg>, id: ui.Id, mut at: u64) -> Option<ui.Rect> {
++    let n = std.num.min(w.slab.v.decl.len(), std.num.min(w.slab.shown.presented.len(), w.slab.shown.id.len()))
++    for k in 0..n {
++        let i = if at + k < n { at + k } else { (at + k) % n }
++        if w.slab.v.decl.id[i] == id {
++            if w.slab.shown.id[i] != id { return .None }
++            at = i + 1
++            return .Some(w.slab.shown.presented[i])
++        }
++    }
++    .None
++}
++
+ /// Returns the target vertical scroll offset (in logical points) for `id`, or `0.0` if never scrolled.
+ @budget(max_heap_allocs: 0)
+ pub fn Scene.scroll_of<Msg>(w: ui.Scene<Msg>, id: ui.Id) -> f32 {

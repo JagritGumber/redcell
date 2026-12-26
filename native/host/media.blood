@@ -4,6 +4,8 @@
 /// waiting: image files, and icons in colours only a hover or a press shows. `step` makes those, a
 /// few per turn, so they never hold up a frame. A picture is
 /// shared by every node that wants the same source, size and colour, and freed when none does.
+/// Files are read only for nodes within a screen of the window, and past `KEEP` of them those further
+/// away are let go: a long page costs what is near, as in a browser.
 namespace host
 
 /// No slot.
@@ -11,6 +13,9 @@ priv const NO_PIC: u32 = 0xFFFF_FFFF
 
 /// Longest side, in points, of a picture whose size is neither styled nor measured.
 priv const BUCKET: f32 = 512.0
+
+/// This many pictures from files stay however far away they are. The window has room for 256.
+priv const KEEP: u64 = 96
 
 /// Longest side of any picture, in pixels.
 priv const MAX_SIDE: f32 = 4096.0
@@ -59,6 +64,8 @@ pub struct Bind {
     pub open: bool = false
     /// It or an ancestor is hidden: it keeps what it has and asks for nothing new until shown.
     pub hidden: bool = false
+    /// More than a screen away from the window when last measured.
+    pub far: bool = false
 }
 
 /// A decoded file, kept only while some visible node still wants a size of it.
@@ -139,16 +146,55 @@ pub fn Media.step(mut m: Media, _t: Tree, mut sh: ui.Window) -> bool needs { ui.
 /// they are decoded at the size they are shown. Call before `step`, once a frame is out.
 pub fn Media.measure(mut m: Media, t: Tree, scene: ui.Scene<Msg>) {
     let changed = false
+    let view = scene.rect_of(node_key(0))
+    // The pictures come in the order they are drawn in, so all of them take one pass over the page.
+    let at: u64 = 0
     for i in 0..m.binds.len() {
-        if !m.binds.values_view()[i].open { continue }
-        if scene.rect_of(node_key(m.binds.keys_view()[i])) is .Some(r) {
-            if see(mut m, i, r.w, r.h) { changed = true }
+        if m.binds.values_view()[i].hidden { continue }
+        let .Some(r) = scene.next_rect_of(node_key(m.binds.keys_view()[i]), mut at) else { continue }
+        if view is .Some(v) {
+            let far = r.y > v.y + v.h * 2.0 || r.y + r.h < v.y - v.h || r.x > v.x + v.w * 2.0 || r.x + r.w < v.x - v.w
+            if m.binds.values_view()[i].far != far {
+                let binds = m.binds.values_view_mut()
+                binds[i].far = far
+            }
         }
+        if m.binds.values_view()[i].open && see(mut m, i, r.w, r.h) { changed = true }
     }
-    if changed {
-        plan(mut m, t)
-        settle_pics(mut m)
+    if changed { plan(mut m, t) }
+    if let_go(mut m, KEEP) || changed { settle_pics(mut m) }
+}
+
+/// Frees pictures from files that only far nodes use while there are more than `keep`. They wait to
+/// be made again. True if there were any.
+priv fn let_go(mut m: Media, keep: u64) -> bool {
+    let held: u64 = 0
+    for p in m.pics { if p.state is .Ready && !p.is_svg { held += 1 } }
+    if held <= keep { return false }
+    let near: Vec<bool> = Vec.filled(m.pics.len(), false)
+    for b in m.binds.values_view() {
+        if b.far { continue }
+        near[b.want.to_u64()] = true
+        if b.shown != NO_PIC { near[b.shown.to_u64()] = true }
     }
+    let before = held
+    for i in 0..m.pics.len() {
+        if held <= keep { break }
+        if near[i] || m.pics[i].is_svg || !(m.pics[i].state is .Ready) { continue }
+        m.trash.push(m.pics[i].image)
+        m.pics[i].image = ui.ImageId.none()
+        m.pics[i].state = .Wait
+        held -= 1
+    }
+    if held == before { return false }
+    for i in 0..m.binds.len() {
+        let b = m.binds.values_view()[i]
+        if b.shown == NO_PIC || m.pics[b.shown.to_u64()].state is .Ready { continue }
+        let binds = m.binds.values_view_mut()
+        binds[i].shown = NO_PIC
+    }
+    for p in mut m.pics { if p.state is .Full { p.state = .Wait } }
+    true
 }
 
 /// Everything main owes this file once per turn, when no commit is waiting to be shown: measures,
@@ -159,8 +205,11 @@ pub fn Media.turn(mut m: Media, t: Tree, mut r: ui.app.Runner<ui.app.Main, Msg>)
     let leased = r.take_slot(at)
     if move leased is .Some(win) {
         defer r.restore_slot(at, move win)
+        let rev = m.rev
         m.measure(t, win.session.scene)
-        if m.pending() { changed = m.step(t, mut win.sh) }
+        if m.pending() { let _ = m.step(t, mut win.sh) }
+        empty_trash(mut m, mut win.sh)
+        changed = m.rev != rev
     }
     if changed { r.invalidate(ui.app.MAIN) }
     if changed || m.pending() { r.wake_now() }
@@ -349,7 +398,7 @@ priv fn settle_pics(mut m: Media) {
         let state = m.pics[b.want.to_u64()].state
         if state is .Ready { b.shown = b.want }
         else if state is .Bad { b.shown = NO_PIC }
-        else if stand_in(m, b.want) is .Some(other) { b.shown = other }
+        else if !b.far && stand_in(m, b.want) is .Some(other) { b.shown = other }
         m.pics[b.want.to_u64()].users += 1
         if b.shown != NO_PIC {
             m.pics[b.shown.to_u64()].users += 1
@@ -409,7 +458,7 @@ priv fn next_wait(m: Media) -> Option<u64> {
     let first: Option<u64> = .None
     for b in m.binds.values_view() {
         let p = m.pics[b.want.to_u64()]
-        if b.hidden || p.is_svg || !(p.state is .Wait) { continue }
+        if b.hidden || b.far || p.is_svg || !(p.state is .Wait) { continue }
         if holds_raw(m, p) { return .Some(b.want.to_u64()) }
         if first is .None { first = .Some(b.want.to_u64()) }
     }

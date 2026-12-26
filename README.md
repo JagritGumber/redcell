@@ -93,7 +93,7 @@ The mpv that plays the sound is left out for all three. The method and every sin
 - While a folder is scanned the first time the window is empty. A file that will not play stops the album.
 - The volume has no keyboard control.
 
-**Blood** is weeks old. The host needs eight patches to its UI package, in `native/patches`.
+**Blood** is weeks old. The host needs nine patches to its UI package, in `native/patches`.
 
 ## How it works
 

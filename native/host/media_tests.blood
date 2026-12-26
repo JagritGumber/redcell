@@ -270,6 +270,40 @@ test "media: measured sizes replace the guess, with some slack" {
     }
 }
 
+test "media: far pictures are not read, and let go when there are too many" {
+    provide { std.sys.MemFs } {
+        fill_disk()?
+        let d = desk()
+        img(mut d, 1, "/a.jpg", square(20.0))
+        img(mut d, 2, "/wide.png", square(20.0))
+        synced(mut d)
+        place(mut d, 1, true)
+        stepped(mut d)
+        assert d.decodes == 1 && d.m.lookup(1) is .Some(_) && d.m.lookup(2) is .None && !d.m.pending()
+        place(mut d, 1, false)
+        assert d.m.pending()
+        stepped(mut d)
+        assert d.live.len() == 2
+        // Both near: neither goes, however few may stay.
+        assert !let_go(mut d.m, 1)
+        place(mut d, 0, true)
+        assert !let_go(mut d.m, 2) && let_go(mut d.m, 1)
+        stepped(mut d)
+        assert d.live.len() == 1 && d.m.lookup(1) is .None && d.m.lookup(2) is .Some(_) && !d.m.pending()
+        // A commit in between must not forget where it is; back near, it is read again.
+        synced(mut d)
+        assert !d.m.pending()
+        place(mut d, 0, false)
+        stepped(mut d)
+        assert d.m.lookup(1) is .Some(_) && d.live.len() == 2 && d.decodes == 3
+    }
+}
+
+priv fn place(mut d: Desk, i: u64, far: bool) {
+    let binds = d.m.binds.values_view_mut()
+    binds[i].far = far
+}
+
 test "media: a picture the window refuses is tried again when one is freed" {
     provide { std.sys.MemFs } {
         fill_disk()?

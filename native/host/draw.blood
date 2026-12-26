@@ -275,7 +275,6 @@ priv fn box_of(s: Spec, w: ui.Sizing, h: ui.Sizing, style: ui.StyleId) -> ui.Box
 }
 
 /// Lets a box with a transition and a size in px move to a new size.
-@budget(max_heap_allocs: 0)
 priv fn spring_px(s: Spec, w: ui.Sizing, h: ui.Sizing, mut v: ui.View<Msg>) {
     if !(s.tr_ms > 0.0) { return }
     let bad = (w is .Fixed(x) && x < 0.0) || (h is .Fixed(y) && y < 0.0)
